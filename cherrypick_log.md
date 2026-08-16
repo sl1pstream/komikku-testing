@@ -11,8 +11,8 @@ How to update / review: [.claude/skills/cherrypick-log/README.md](.claude/skills
 
 | Upstream | O | ? | X | empty | other | total |
 |---|--:|--:|--:|--:|--:|--:|
-| mihon | 821 | 14 | 133 | 346 | 0 | 1314 |
-| tachiyomiSY | 864 | 14 | 142 | 464 | 0 | 1484 |
+| mihon | 822 | 14 | 133 | 345 | 0 | 1314 |
+| tachiyomiSY | 865 | 14 | 142 | 463 | 0 | 1484 |
 
 ## Commits
 
@@ -729,8 +729,8 @@ How to update / review: [.claude/skills/cherrypick-log/README.md](.claude/skills
 | O | [2b532ea0c4](https://github.com/mihonapp/mihon/commit/2b532ea0c406f4eff14a5074cec720fe97459ed8) | mihon | 2026-08-17 | Translations update from Hosted Weblate (#3701) | Weblate (bot) | master `2adfdc4f0d` [hash of mihon, pr+title mihonapp/mihon#3701] | AI checked 2026-11-27: picked as 82c8b73d65; the files left out only drop translations of strings Komikku's base still uses (removed upstream by mihon #3707 and #3786, not picked) |
 |   | [5d010c6611](https://github.com/jobobby04/TachiyomiSY/commit/5d010c66112ce06de3cb766e76d9e06c9c560391) | ↳ tachiyomiSY | 2026-10-20 | Migrate to Metro DI (#3608) | AntsyLich | pick of mihon `b2015d1ef3` [pr+title] |  |
 |   | [b2015d1ef3](https://github.com/mihonapp/mihon/commit/b2015d1ef3f954614ae4dccbb79c85a8df0e08fd) | mihon | 2026-08-16 | Migrate to Metro DI (#3608) | AntsyLich |  | Plan 2026-12-04: later bumps to pick with it: a5260487d3 (Update metro to v1.4.3); Early pick 2026-12-08: 2c979d2d32 (Enable `android.nonTransitiveRClass`) is already here and this commit rewrites the lines it changed in DownloadJob.kt (imports: R comes from tachiyomi.i18n.R). Keep its change (cherry-pick skill step 3). |
-|   | [b884b203a1](https://github.com/jobobby04/TachiyomiSY/commit/b884b203a1ea18ef094976e52522b5cd13b224b6) | ↳ tachiyomiSY | 2026-10-12 | Load extensions off the main thread (#3788) | AntsyLich | pick of mihon `5fa5f7e159` [pr+title] |  |
-|   | [5fa5f7e159](https://github.com/mihonapp/mihon/commit/5fa5f7e159aa9833c85f1d2f5706f14f3bfe3374) | mihon | 2026-08-16 | Load extensions off the main thread (#3788) | AntsyLich |  |  |
+| O | [b884b203a1](https://github.com/jobobby04/TachiyomiSY/commit/b884b203a1ea18ef094976e52522b5cd13b224b6) | ↳ tachiyomiSY | 2026-10-12 | Load extensions off the main thread (#3788) | AntsyLich | pick of mihon `5fa5f7e159` [pr+title] |  |
+| O | [5fa5f7e159](https://github.com/mihonapp/mihon/commit/5fa5f7e159aa9833c85f1d2f5706f14f3bfe3374) | mihon | 2026-08-16 | Load extensions off the main thread (#3788) | AntsyLich |  |  |
 |   | [3b1f8024f1](https://github.com/jobobby04/TachiyomiSY/commit/3b1f8024f10f19c99d85de552393aa9098ebbf26) | ↳ tachiyomiSY | 2026-10-12 | Drop legacy decoder (#3786) | w | pick of mihon `00fb597ae9` [pr+title] | Kept translations 2026-11-27: the Weblate pick 82c8b73d65 kept the i18n/ translations of pref_always_decode_long_strip_with_ssiv_2, pref_always_decode_long_strip_with_ssiv_summary, pref_hardware_bitmap_threshold, pref_hardware_bitmap_threshold_default, pref_hardware_bitmap_threshold_summary, because Komikku's base still has them until this commit is picked. When picking it, also delete those strings from every locale file in i18n/, base included |
 |   | [00fb597ae9](https://github.com/mihonapp/mihon/commit/00fb597ae9dd94a06de003775945c814a89bed7d) | mihon | 2026-08-16 | Drop legacy decoder (#3786) | w |  | Kept translations 2026-11-27: the Weblate pick 82c8b73d65 kept the i18n/ translations of pref_always_decode_long_strip_with_ssiv_2, pref_always_decode_long_strip_with_ssiv_summary, pref_hardware_bitmap_threshold, pref_hardware_bitmap_threshold_default, pref_hardware_bitmap_threshold_summary, because Komikku's base still has them until this commit is picked. When picking it, also delete those strings from every locale file in i18n/, base included |
 |   | [82e5e7f6fd](https://github.com/jobobby04/TachiyomiSY/commit/82e5e7f6fdf2e3170e875067f562e24df2f6350e) | ↳ tachiyomiSY | 2026-10-12 | Add `id:` prefix search for rest of third-party trackers (#3776) | MajorTanya | pick of mihon `a81b7bce9a` [pr+title] |  |
