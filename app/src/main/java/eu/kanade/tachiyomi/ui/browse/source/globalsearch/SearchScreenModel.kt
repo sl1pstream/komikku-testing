@@ -23,6 +23,7 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -147,7 +148,7 @@ abstract class SearchScreenModel(
     }
     // KMK <--
 
-    private fun getSelectedSources(): List<Source> {
+    private suspend fun getSelectedSources(): List<Source> {
         val enabledSources = getEnabledSources()
 
         val filter = extensionFilter
@@ -156,7 +157,7 @@ abstract class SearchScreenModel(
         }
 
         // SY -->
-        val filteredSourceIds = extensionManager.installedExtensionsFlow.value
+        val filteredSourceIds = extensionManager.installedExtensionsFlow.first()
             .filter { it.pkgName == filter }
             .flatMap { it.sources }
             .map { it.id }
@@ -192,33 +193,36 @@ abstract class SearchScreenModel(
         searchJob?.cancel()
         // KMK -->
         val searchId = ++lastSearchId
+        // Mark the replaced search's items stale before the new search's sources are resolved (which may wait
+        // for the extension list), so a batch it is still writing cannot land in the state in the meantime
+        mutableState.update { it.copy(searchId = searchId) }
         // KMK <--
 
-        val sources = getSelectedSources()
-
-        // Reuse previous results if possible
-        if (sameQuery) {
-            val existingResults = state.value.items
-            updateItems(
-                sources
-                    .associateWith { existingResults[it] ?: SearchItemResult.Loading }
-                    .toPersistentMap(),
-                // KMK -->
-                searchId,
-                // KMK <--
-            )
-        } else {
-            updateItems(
-                sources
-                    .associateWith { SearchItemResult.Loading }
-                    .toPersistentMap(),
-                // KMK -->
-                searchId,
-                // KMK <--
-            )
-        }
-
         searchJob = ioCoroutineScope.launch {
+            val sources = getSelectedSources()
+
+            // Reuse previous results if possible
+            if (sameQuery) {
+                val existingResults = state.value.items
+                updateItems(
+                    sources
+                        .associateWith { existingResults[it] ?: SearchItemResult.Loading }
+                        .toPersistentMap(),
+                    // KMK -->
+                    searchId,
+                    // KMK <--
+                )
+            } else {
+                updateItems(
+                    sources
+                        .associateWith { SearchItemResult.Loading }
+                        .toPersistentMap(),
+                    // KMK -->
+                    searchId,
+                    // KMK <--
+                )
+            }
+
             // KMK -->
             // Sources hand their results to a single collector, which adds them to the state in batches
             val results = Channel<Pair<Source, SearchItemResult>>(Channel.UNLIMITED)
