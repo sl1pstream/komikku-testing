@@ -61,7 +61,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.hippo.unifile.UniFile
-import eu.kanade.core.util.ifSourcesLoaded
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.domain.manga.model.readingMode
@@ -127,6 +126,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import logcat.LogPriority
 import tachiyomi.core.common.Constants
 import tachiyomi.core.common.i18n.pluralStringResource
@@ -642,11 +642,7 @@ class ReaderActivity : BaseActivity() {
 
     @Composable
     fun AppBars(state: ReaderViewModel.State) {
-        if (!ifSourcesLoaded()) {
-            return
-        }
-
-        val isHttpSource = viewModel.getSource() is HttpSource
+        val isHttpSource = state.source is HttpSource
 
         val cropBorderPaged by readerPreferences.cropBorders.collectAsState()
         val cropBorderWebtoon by readerPreferences.cropBordersWebtoon.collectAsState()
@@ -813,52 +809,56 @@ class ReaderActivity : BaseActivity() {
     private fun exhRetryAll() {
         var retried = 0
 
-        viewModel.state.value.viewerChapters
-            ?.currChapter
-            ?.pages
-            ?.forEachIndexed { _, page ->
-                var shouldQueuePage = false
-                if (page.status is Page.State.Error) {
-                    shouldQueuePage = true
-                } /*else if (page.status == Page.State.LoadPage ||
-                                    page.status == Page.State.DownloadImage) {
-                                // Do nothing
-                            }*/
+        lifecycleScope.launchIO {
+            viewModel.state.value.viewerChapters
+                ?.currChapter
+                ?.pages
+                ?.forEachIndexed { _, page ->
+                    var shouldQueuePage = false
+                    if (page.status is Page.State.Error) {
+                        shouldQueuePage = true
+                    } /*else if (page.status == Page.State.LoadPage ||
+                                        page.status == Page.State.DownloadImage) {
+                                    // Do nothing
+                                }*/
 
-                if (shouldQueuePage) {
-                    // KMK -->
-                    // HttpPageLoader.retryPage marks the page as loading itself, so only the boosted current page
-                    // needs Queue. Setting it before retryPage would let a queue worker take a leftover entry for the
-                    // page in between and download it once more before the retry does.
-                    if (page.chapter.pageLoader !is HttpPageLoader || page.index == exhCurrentpage()?.index) {
-                        // KMK <--
-                        page.status = Page.State.Queue
+                    if (shouldQueuePage) {
                         // KMK -->
+                        // HttpPageLoader.retryPage marks the page as loading itself, so only the boosted current page
+                        // needs Queue. Setting it before retryPage would let a queue worker take a leftover entry for the
+                        // page in between and download it once more before the retry does.
+                        if (page.chapter.pageLoader !is HttpPageLoader || page.index == exhCurrentpage()?.index) {
+                            // KMK <--
+                            page.status = Page.State.Queue
+                            // KMK -->
+                        }
+                        // KMK <--
+                    } else {
+                        return@forEachIndexed
                     }
-                    // KMK <--
-                } else {
-                    return@forEachIndexed
-                }
 
-                // If we are using EHentai/ExHentai, get a new image URL
-                viewModel.manga?.let { m ->
-                    val src = sourceManager.get(m.source)
-                    if (src?.isEhBasedSource() == true) {
-                        page.imageUrl = null
+                    // If we are using EHentai/ExHentai, get a new image URL
+                    viewModel.manga?.let { m ->
+                        val src = sourceManager.get(m.source)
+                        if (src?.isEhBasedSource() == true) {
+                            page.imageUrl = null
+                        }
                     }
+
+                    val loader = page.chapter.pageLoader
+                    if (page.index == exhCurrentpage()?.index && loader is HttpPageLoader) {
+                        loader.boostPage(page)
+                    } else {
+                        loader?.retryPage(page)
+                    }
+
+                    retried++
                 }
 
-                val loader = page.chapter.pageLoader
-                if (page.index == exhCurrentpage()?.index && loader is HttpPageLoader) {
-                    loader.boostPage(page)
-                } else {
-                    loader?.retryPage(page)
-                }
-
-                retried++
+            withUIContext {
+                toast(pluralStringResource(SYMR.plurals.eh_retry_toast, retried, retried))
             }
-
-        toast(pluralStringResource(SYMR.plurals.eh_retry_toast, retried, retried))
+        }
     }
 
     private fun exhBoostPage() {
@@ -987,7 +987,7 @@ class ReaderActivity : BaseActivity() {
 
         val manga = viewModel.state.value.manga
         val defaultReaderType = manga?.defaultReaderType(
-            manga.mangaType(sourceName = sourceManager.get(manga.source)?.name),
+            manga.mangaType(sourceName = runBlocking { sourceManager.get(manga.source)?.name }),
         )
         if (
             readerPreferences.useAutoWebtoon.get() &&

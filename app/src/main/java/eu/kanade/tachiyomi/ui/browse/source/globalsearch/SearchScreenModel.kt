@@ -23,10 +23,10 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.preference.toggle
@@ -122,7 +122,7 @@ abstract class SearchScreenModel(
         }
     }
 
-    open fun getEnabledSources(): List<Source> {
+    open suspend fun getEnabledSources(): List<Source> {
         return sourceManager.getVisibleSources()
             // KMK -->
             .filter { it.lang in enabledLanguages && it.id !in disabledSourceIds }
@@ -139,7 +139,7 @@ abstract class SearchScreenModel(
     }
 
     // KMK -->
-    fun hasPinnedSources(): Boolean = getEnabledSources().any { it.isPinned }
+    fun hasPinnedSources(): Boolean = runBlocking { getEnabledSources().any { it.isPinned } }
 
     fun shouldPinnedSourcesHidden() {
         if (!hasPinnedSources()) {
@@ -157,7 +157,7 @@ abstract class SearchScreenModel(
         }
 
         // SY -->
-        val filteredSourceIds = extensionManager.installedExtensionsFlow.first()
+        val filteredSourceIds = extensionManager.getInstalledExtensions()
             .filter { it.pkgName == filter }
             .flatMap { it.sources }
             .map { it.id }

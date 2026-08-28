@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.source.sourcePreferences
 import exh.source.KAVITA_IDS
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.runBlocking
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
@@ -142,7 +143,7 @@ class Kavita(id: Long) : BaseTracker(id, "Kavita"), EnhancedTracker {
             }
             // KMK -->
             // The source is missing when the extension isn't installed or sources haven't loaded yet
-            val source = sourceManager.get(sourceId) as? ConfigurableSource ?: continue
+            val source = runBlocking { sourceManager.get(sourceId) } as? ConfigurableSource ?: continue
             val preferences = source.sourcePreferences()
             // KMK <--
 

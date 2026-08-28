@@ -28,6 +28,7 @@ import eu.kanade.tachiyomi.util.system.toast
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.screens.LoadingScreen
 
 /**
  * Search source for entries, either search for entries to merge or search for recommending entry.
@@ -44,7 +45,14 @@ class SmartSearchScreen(
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
         val state by screenModel.state.collectAsState()
-        LaunchedEffect(state) {
+        val source by screenModel.source.collectAsState()
+
+        if (source == null) {
+            LoadingScreen()
+            return
+        }
+
+        LaunchedEffect(state, source) {
             val results = state
             if (results != null) {
                 if (results is SmartSearchScreenModel.SearchResults.Found) {
@@ -67,7 +75,7 @@ class SmartSearchScreen(
                     }
                     navigator.replace(
                         BrowseSourceScreen(
-                            sourceId = screenModel.source.id,
+                            sourceId = (source ?: return@LaunchedEffect).id,
                             listingQuery = smartSearchConfig.origTitle,
                             smartSearchConfig = smartSearchConfig,
                         ),
@@ -79,7 +87,7 @@ class SmartSearchScreen(
         Scaffold(
             topBar = { scrollBehavior ->
                 AppBar(
-                    title = screenModel.source.name,
+                    title = source?.name.orEmpty(),
                     navigateUp = navigator::pop,
                     scrollBehavior = scrollBehavior,
                 )

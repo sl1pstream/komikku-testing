@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.ui.webview
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -12,6 +14,7 @@ import eu.kanade.presentation.webview.WebViewScreenContent
 import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
 import eu.kanade.tachiyomi.data.connections.discord.DiscordScreen
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.presentation.core.screens.LoadingScreen
 
 class WebViewScreen(
     private val url: String,
@@ -29,11 +32,17 @@ class WebViewScreen(
         val context = LocalContext.current
         val screenModel = rememberScreenModel { WebViewScreenModel(sourceId) }
 
+        val headers by screenModel.headers.collectAsState()
+        if (headers == null) {
+            LoadingScreen()
+            return
+        }
+
         WebViewScreenContent(
             onNavigateUp = { navigator.pop() },
             initialTitle = initialTitle,
             url = url,
-            headers = screenModel.headers,
+            headers = headers.orEmpty(),
             defaultUserAgentProvider = screenModel::defaultUserAgentProvider,
             onUrlChange = { assistUrl = it },
             onShare = { screenModel.shareWebpage(context, it) },

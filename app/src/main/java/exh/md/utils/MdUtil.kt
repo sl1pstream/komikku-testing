@@ -254,7 +254,7 @@ class MdUtil {
         }
         // KMK <--
 
-        fun getEnabledMangaDex(
+        suspend fun getEnabledMangaDex(
             sourcePreferences: SourcePreferences = Injekt.get(),
             sourceManager: SourceManager = Injekt.get(),
         ): MangaDex? {
@@ -267,7 +267,7 @@ class MdUtil {
             }
         }
 
-        fun getEnabledMangaDexs(
+        suspend fun getEnabledMangaDexs(
             preferences: SourcePreferences,
             sourceManager: SourceManager = Injekt.get(),
         ): List<MangaDex> {

@@ -3,12 +3,14 @@ package tachiyomi.data.source
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.online.HttpSource
+import exh.source.EH_SOURCE_ID
+import exh.source.EXH_SOURCE_ID
 import exh.source.MERGED_SOURCE_ID
-import exh.source.isEhBasedSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import tachiyomi.data.DatabaseHandler
+import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.source.model.SourceWithCount
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.domain.source.repository.SourcePagingSource
@@ -19,6 +21,9 @@ import tachiyomi.domain.source.model.Source as DomainSource
 class SourceRepositoryImpl(
     private val sourceManager: SourceManager,
     private val handler: DatabaseHandler,
+    // KMK -->
+    private val networkToLocalManga: NetworkToLocalManga,
+    // KMK <--
 ) : SourceRepository {
 
     override fun getSources(): Flow<List<DomainSource>> {
@@ -77,33 +82,30 @@ class SourceRepositoryImpl(
         query: String,
         filterList: FilterList,
     ): SourcePagingSource {
-        val source = sourceManager.getOrStub(sourceId)
         // SY -->
-        if (source.isEhBasedSource()) {
-            return EHentaiSearchPagingSource(source, query, filterList)
+        if (sourceId == EH_SOURCE_ID || sourceId == EXH_SOURCE_ID) {
+            return EHentaiSearchPagingSource({ sourceManager.getOrStub(sourceId) }, query, filterList, networkToLocalManga)
         }
         // SY <--
-        return SourceSearchPagingSource(source, query, filterList)
+        return SourceSearchPagingSource({ sourceManager.getOrStub(sourceId) }, query, filterList, networkToLocalManga)
     }
 
     override fun getPopular(sourceId: Long): SourcePagingSource {
-        val source = sourceManager.getOrStub(sourceId)
         // SY -->
-        if (source.isEhBasedSource()) {
-            return EHentaiPopularPagingSource(source)
+        if (sourceId == EH_SOURCE_ID || sourceId == EXH_SOURCE_ID) {
+            return EHentaiPopularPagingSource({ sourceManager.getOrStub(sourceId) }, networkToLocalManga)
         }
         // SY <--
-        return SourcePopularPagingSource(source)
+        return SourcePopularPagingSource({ sourceManager.getOrStub(sourceId) }, networkToLocalManga)
     }
 
     override fun getLatest(sourceId: Long): SourcePagingSource {
-        val source = sourceManager.getOrStub(sourceId)
         // SY -->
-        if (source.isEhBasedSource()) {
-            return EHentaiLatestPagingSource(source)
+        if (sourceId == EH_SOURCE_ID || sourceId == EXH_SOURCE_ID) {
+            return EHentaiLatestPagingSource({ sourceManager.getOrStub(sourceId) }, networkToLocalManga)
         }
         // SY <--
-        return SourceLatestPagingSource(source)
+        return SourceLatestPagingSource({ sourceManager.getOrStub(sourceId) }, networkToLocalManga)
     }
 
     private fun mapSourceToDomainSource(source: Source): DomainSource = DomainSource(
