@@ -6,6 +6,7 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.MetadataMangasPage
 import eu.kanade.tachiyomi.source.online.all.MangaDex
@@ -19,6 +20,7 @@ import exh.recs.sources.RecommendationPagingSource
 import exh.recs.sources.RecommendationSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
 import okhttp3.Headers
 import tachiyomi.data.source.NoResultsException
 import tachiyomi.domain.manga.model.Manga
@@ -37,7 +39,7 @@ internal class MangaDexSimilarPagingSource(
 ) : RecommendationPagingSource(
     manga,
     // KMK -->
-    recommendationSource,
+    { recommendationSource },
     // KMK <--
 ) {
 
@@ -53,7 +55,7 @@ internal class MangaDexSimilarPagingSource(
 
     private val client by lazy { Injekt.get<NetworkHelper>().client }
     private val headers by lazy {
-        MdUtil.getEnabledMangaDex()?.headers
+        runBlocking { MdUtil.getEnabledMangaDex() }?.headers
             ?: Headers.Builder().apply {
                 set("Referer", "$baseUrl/")
                 set("Origin", baseUrl)
@@ -80,7 +82,7 @@ internal class MangaDexSimilarPagingSource(
     }
     // KMK <--
 
-    override suspend fun requestNextPage(currentPage: Int): MangasPage {
+    override suspend fun requestNextPage(source: Source?, currentPage: Int): MangasPage {
         // KMK -->
         // The catch must wrap coroutineScope, not sit inside it: a failed async child fails the whole scope,
         // which then rethrows the exception after any catch inside it has run.

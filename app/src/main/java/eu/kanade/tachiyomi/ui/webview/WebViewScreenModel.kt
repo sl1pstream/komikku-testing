@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.webview
 import android.content.Context
 import androidx.core.net.toUri
 import cafe.adriel.voyager.core.model.StateScreenModel
+import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -10,6 +11,9 @@ import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toWebViewHeaders
 import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import logcat.LogPriority
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import tachiyomi.core.common.util.system.logcat
@@ -23,18 +27,22 @@ class WebViewScreenModel(
     private val network: NetworkHelper = Injekt.get(),
 ) : StateScreenModel<StatsScreenState>(StatsScreenState.Loading) {
 
-    var headers = emptyMap<String, String>()
+    /** Null until the source it belongs to has been resolved. */
+    val headers: StateFlow<Map<String, String>?>
+        field = MutableStateFlow<Map<String, String>?>(null)
 
     init {
-        sourceId?.let { sourceManager.get(it) as? HttpSource }?.let { source ->
-            try {
-                headers = source.headers.toWebViewHeaders()
+        screenModelScope.launch {
+            val source = sourceId?.let { sourceManager.get(it) as? HttpSource }
+            headers.value = try {
                 // KMK -->
                 // Throwable, not Exception: an Error from the extension's headersBuilder() (TODO(), a class missing
                 // from the app) would crash the app instead of opening the page without the source's headers
+                source?.headers?.toWebViewHeaders().orEmpty()
             } catch (e: Throwable) {
                 // KMK <--
                 logcat(LogPriority.ERROR, e) { "Failed to build headers" }
+                emptyMap()
             }
         }
     }

@@ -22,7 +22,7 @@ class GlobalSearchScreenModel(
         // KMK <--
     }
 
-    override fun getEnabledSources(): List<Source> {
+    override suspend fun getEnabledSources(): List<Source> {
         return super.getEnabledSources()
             .filter {
                 state.value.sourceFilter != SourceFilter.PinnedOnly || /* KMK --> */ it.isPinned /* KMK <-- */

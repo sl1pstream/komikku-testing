@@ -87,7 +87,6 @@ open class FeedScreenModel(
         getFeedSavedSearchGlobal.subscribe()
             .distinctUntilChanged()
             .onEach {
-                sourceManager.isInitialized.first { it }
                 val items = getSourcesToGetFeed(it).map { (feed, savedSearch) ->
                     createCatalogueSearchItem(
                         feed = feed,
@@ -132,9 +131,10 @@ open class FeedScreenModel(
                 _events.send(Event.TooManyFeeds)
                 return@launchIO
             }
+            val enabledSources = getEnabledSources()
             mutableState.update { state ->
                 state.copy(
-                    dialog = Dialog.AddFeed(getEnabledSources()),
+                    dialog = Dialog.AddFeed(enabledSources),
                 )
             }
         }
@@ -189,7 +189,7 @@ open class FeedScreenModel(
         return countFeedSavedSearchGlobal.await() > MaxFeedItems
     }
 
-    private fun getEnabledSources(): ImmutableList<Source> {
+    private suspend fun getEnabledSources(): ImmutableList<Source> {
         val languages = sourcePreferences.enabledLanguages.get()
         val pinnedSources = sourcePreferences.pinnedSources.get()
         val disabledSources = sourcePreferences.disabledSources.get()
