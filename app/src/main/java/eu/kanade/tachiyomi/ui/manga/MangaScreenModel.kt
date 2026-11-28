@@ -315,7 +315,7 @@ class MangaScreenModel(
             }.getOrDefault(false)
             if (isTrackedLocally) {
                 // Auto-sync refreshes this tracker when the title opens and already reports detailed failures.
-                if (trackPreferences.autoSyncProgressFromTrackers().get()) return@launchIO
+                if (trackPreferences.autoSyncProgressFromTrackers.get()) return@launchIO
 
                 try {
                     trackerManager.local.testConnection()
