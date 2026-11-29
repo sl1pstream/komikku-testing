@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.util.share
 
+import android.content.ClipData
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -11,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.net.Uri
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -19,10 +22,12 @@ import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import eu.kanade.tachiyomi.data.saver.Image
+import eu.kanade.tachiyomi.data.saver.ImageSaver
+import eu.kanade.tachiyomi.data.saver.Location
 import eu.kanade.tachiyomi.util.storage.cacheImageDir
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.getBitmapOrNull
-import eu.kanade.tachiyomi.util.system.toShareIntent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tachiyomi.core.common.i18n.stringResource
@@ -42,6 +47,7 @@ object ShareCard {
 
     data class Data(
         val title: String,
+        val description: String?,
         val author: String?,
         val source: String?,
         val status: String?,
@@ -68,12 +74,42 @@ object ShareCard {
     }
 
     fun share(context: Context, bitmap: Bitmap, name: String, text: String?) {
+        val uri = writeToCache(context, bitmap, name)
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            // No EXTRA_TEXT: the chooser previews the image instead of the link.
+            // The URL travels as the subject, which targets that support it can use.
+            text?.let { putExtra(Intent.EXTRA_SUBJECT, it) }
+            clipData = ClipData.newUri(
+                context.contentResolver,
+                context.stringResource(KMR.strings.action_share_card),
+                uri,
+            )
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(
+            Intent.createChooser(sendIntent, context.stringResource(KMR.strings.action_share_card))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
+    /** Saves the card to the gallery instead of handing it to the share sheet. */
+    fun save(context: Context, bitmap: Bitmap, name: String) {
+        ImageSaver(context).save(
+            Image.Cover(
+                bitmap = bitmap,
+                name = "share_card_$name",
+                location = Location.Pictures.create(),
+            ),
+        )
+    }
+
+    private fun writeToCache(context: Context, bitmap: Bitmap, name: String): Uri {
         context.cacheImageDir.mkdirs()
         val file = File(context.cacheImageDir, "share_card_${name}_${System.currentTimeMillis()}.png")
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        context.startActivity(
-            file.getUriCompat(context).toShareIntent(context, type = "image/png", message = text),
-        )
+        return file.getUriCompat(context)
     }
 
     private fun drawCard(canvas: Canvas, context: Context, data: Data, cover: Bitmap?) {
@@ -133,11 +169,7 @@ object ShareCard {
         }
         y += drawText(canvas, "KOMIKKU", brandPaint, textX, y, textWidth, 1) + 28f
 
-        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFFFFFF.toInt()
-            textSize = 66f
-            isFakeBoldText = true
-        }
+        val titlePaint = titlePaintFor(data.title, textWidth)
         y += drawText(canvas, data.title, titlePaint, textX, y, textWidth, 3) + 24f
 
         val author = data.author?.takeIf { it.isNotBlank() && it != data.title }
@@ -176,7 +208,15 @@ object ShareCard {
             y += drawText(canvas, it, mutedPaint, textX, y, textWidth, 1) + 36f
         }
 
-        val progressY = 944f
+        data.description?.trim()?.takeIf { it.isNotEmpty() }?.let { description ->
+            val descriptionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFA8B4C0.toInt()
+                textSize = 30f
+            }
+            drawText(canvas, description, descriptionPaint, 96f, 812f, WIDTH - 192f, 3)
+        }
+
+        val progressY = 984f
         canvas.drawText(
             context.stringResource(KMR.strings.share_card_progress, data.chaptersRead, data.chaptersTotal),
             textX,
@@ -292,6 +332,28 @@ object ShareCard {
         layout.draw(canvas)
         canvas.restore()
         return layout.height
+    }
+
+    /** Shrinks long titles only as far as needed, never below a readable size. */
+    private fun titlePaintFor(title: String, width: Float): TextPaint {
+        for (size in 66 downTo 48 step 4) {
+            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFFFFFF.toInt()
+                textSize = size.toFloat()
+                isFakeBoldText = true
+            }
+            val layout = StaticLayout.Builder.obtain(title, 0, title.length, paint, width.toInt())
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setLineSpacing(6f, 1f)
+                .setIncludePad(false)
+                .build()
+            if (layout.lineCount <= 3) return paint
+        }
+        return TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt()
+            textSize = 48f
+            isFakeBoldText = true
+        }
     }
 
     private fun withAlpha(color: Int, alpha: Int): Int = color and 0x00FFFFFF or (alpha shl 24)
