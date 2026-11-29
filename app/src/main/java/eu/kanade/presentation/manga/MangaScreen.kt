@@ -164,6 +164,7 @@ fun MangaScreen(
     onShareClicked: (() -> Unit)?,
     // KMK -->
     onShareCardClicked: () -> Unit,
+    onDownloadCardClicked: () -> Unit,
     // KMK <--
     onDownloadActionClicked: ((DownloadAction) -> Unit)?,
     onEditCategoryClicked: (() -> Unit)?,
@@ -243,6 +244,7 @@ fun MangaScreen(
             onShareClicked = onShareClicked,
             // KMK -->
             onShareCardClicked = onShareCardClicked,
+            onDownloadCardClicked = onDownloadCardClicked,
             // KMK <--
             onDownloadActionClicked = onDownloadActionClicked,
             onEditCategoryClicked = onEditCategoryClicked,
@@ -308,6 +310,7 @@ fun MangaScreen(
             onShareClicked = onShareClicked,
             // KMK -->
             onShareCardClicked = onShareCardClicked,
+            onDownloadCardClicked = onDownloadCardClicked,
             // KMK <--
             onDownloadActionClicked = onDownloadActionClicked,
             onEditCategoryClicked = onEditCategoryClicked,
@@ -383,6 +386,7 @@ private fun MangaScreenSmallImpl(
     onShareClicked: (() -> Unit)?,
     // KMK -->
     onShareCardClicked: () -> Unit,
+    onDownloadCardClicked: () -> Unit,
     // KMK <--
     onDownloadActionClicked: ((DownloadAction) -> Unit)?,
     onEditCategoryClicked: (() -> Unit)?,
@@ -491,6 +495,7 @@ private fun MangaScreenSmallImpl(
                 onClickShare = onShareClicked,
                 // KMK -->
                 onClickShareCard = onShareCardClicked,
+                onClickDownloadCard = onDownloadCardClicked,
                 // KMK <--
                 onClickDownload = onDownloadActionClicked,
                 onClickEditCategory = onEditCategoryClicked,
@@ -849,6 +854,7 @@ private fun MangaScreenLargeImpl(
     onShareClicked: (() -> Unit)?,
     // KMK -->
     onShareCardClicked: () -> Unit,
+    onDownloadCardClicked: () -> Unit,
     // KMK <--
     onDownloadActionClicked: ((DownloadAction) -> Unit)?,
     onEditCategoryClicked: (() -> Unit)?,
@@ -948,6 +954,7 @@ private fun MangaScreenLargeImpl(
                 onClickShare = onShareClicked,
                 // KMK -->
                 onClickShareCard = onShareCardClicked,
+                onClickDownloadCard = onDownloadCardClicked,
                 // KMK <--
                 onClickDownload = onDownloadActionClicked,
                 onClickEditCategory = onEditCategoryClicked,
