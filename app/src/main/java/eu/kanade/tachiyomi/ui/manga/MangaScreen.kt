@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.manga
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -375,6 +376,18 @@ class MangaScreen(
                         }
                 }
             },
+            onDownloadCardClicked = {
+                scope.launchIO {
+                    val score = screenModel.getTopTrackerScore()
+                    runCatching { downloadMangaCard(context, successState, score) }
+                        .onFailure {
+                            xLogE("Failed to save manga card", it)
+                            withUIContext {
+                                context.toast(context.stringResource(KMR.strings.share_card_error))
+                            }
+                        }
+                }
+            },
             // KMK <--
             onDownloadActionClicked = screenModel::runDownloadAction.takeIf { !successState.source.isLocalOrStub() },
             onEditCategoryClicked = screenModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
@@ -727,14 +740,12 @@ class MangaScreen(
     }
 
     // KMK -->
-    private suspend fun shareMangaCard(
+    private suspend fun generateShareCard(
         context: Context,
         state: MangaScreenModel.State.Success,
         score: Double?,
-    ) {
+    ): Bitmap {
         val manga = state.manga
-        val totalChapters = state.chapters.size
-        val readChapters = state.chapters.count { it.chapter.read }
         val statusRes = when (manga.status) {
             SManga.COMPLETED.toLong() -> MR.strings.completed
             SManga.LICENSED.toLong() -> MR.strings.licensed
@@ -744,22 +755,48 @@ class MangaScreen(
             SManga.ONGOING.toLong() -> MR.strings.ongoing
             else -> MR.strings.unknown
         }
-        val card = ShareCard.generate(
+        return ShareCard.generate(
             context,
             ShareCard.Data(
                 title = manga.title,
+                description = manga.description?.takeIf { it.isNotBlank() },
                 author = manga.author?.takeIf { it.isNotBlank() }
                     ?: manga.artist?.takeIf { it.isNotBlank() },
                 source = state.source.name.takeIf { it.isNotBlank() },
                 status = context.stringResource(statusRes),
                 coverModel = manga,
-                chaptersRead = readChapters,
-                chaptersTotal = totalChapters,
+                chaptersRead = state.chapters.count { it.chapter.read },
+                chaptersTotal = state.chapters.size,
                 score = score,
                 accentColor = state.seedColor?.toArgb() ?: 0,
             ),
         )
-        ShareCard.share(context, card, "manga_${manga.id}", getMangaUrl(manga, state.source))
+    }
+
+    private suspend fun shareMangaCard(
+        context: Context,
+        state: MangaScreenModel.State.Success,
+        score: Double?,
+    ) {
+        val card = generateShareCard(context, state, score)
+        ShareCard.share(
+            context,
+            card,
+            "manga_${state.manga.id}",
+            getMangaUrl(state.manga, state.source),
+        )
+    }
+
+    private suspend fun downloadMangaCard(
+        context: Context,
+        state: MangaScreenModel.State.Success,
+        score: Double?,
+    ) {
+        val card = generateShareCard(context, state, score)
+        ShareCard.save(context, card, "manga_${state.manga.id}")
+        withUIContext {
+            context.toast(context.stringResource(MR.strings.picture_saved))
+        }
     }
     // KMK <--
 
