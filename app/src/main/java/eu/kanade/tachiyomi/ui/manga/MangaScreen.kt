@@ -64,6 +64,7 @@ import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.isLocalOrStub
+import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.BulkFavoriteScreenModel
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionsScreen
@@ -80,9 +81,11 @@ import eu.kanade.tachiyomi.ui.manga.track.TrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
+import eu.kanade.tachiyomi.util.share.ShareCard
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
+import exh.log.xLogE
 import exh.pagepreview.PagePreviewScreen
 import exh.recs.RecommendsScreen
 import exh.source.ExhPreferences
@@ -107,6 +110,7 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchUI
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withNonCancellableContext
+import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
@@ -358,6 +362,20 @@ class MangaScreen(
                     // KMK <--
                 }
             }.takeIf { isHttpSource },
+            // KMK -->
+            onShareCardClicked = {
+                scope.launchIO {
+                    val score = screenModel.getTopTrackerScore()
+                    runCatching { shareMangaCard(context, successState, score) }
+                        .onFailure {
+                            xLogE("Failed to share manga card", it)
+                            withUIContext {
+                                context.toast(context.stringResource(KMR.strings.share_card_error))
+                            }
+                        }
+                }
+            },
+            // KMK <--
             onDownloadActionClicked = screenModel::runDownloadAction.takeIf { !successState.source.isLocalOrStub() },
             onEditCategoryClicked = screenModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
             onEditFetchIntervalClicked = screenModel::showSetFetchIntervalDialog.takeIf {
@@ -698,6 +716,43 @@ class MangaScreen(
             context.toast(e.message)
         }
     }
+
+    // KMK -->
+    private suspend fun shareMangaCard(
+        context: Context,
+        state: MangaScreenModel.State.Success,
+        score: Double?,
+    ) {
+        val manga = state.manga
+        val totalChapters = state.chapters.size
+        val readChapters = state.chapters.count { it.chapter.read }
+        val statusRes = when (manga.status) {
+            SManga.COMPLETED.toLong() -> MR.strings.completed
+            SManga.LICENSED.toLong() -> MR.strings.licensed
+            SManga.PUBLISHING_FINISHED.toLong() -> MR.strings.publishing_finished
+            SManga.CANCELLED.toLong() -> MR.strings.cancelled
+            SManga.ON_HIATUS.toLong() -> MR.strings.on_hiatus
+            SManga.ONGOING.toLong() -> MR.strings.ongoing
+            else -> MR.strings.unknown
+        }
+        val card = ShareCard.generate(
+            context,
+            ShareCard.Data(
+                title = manga.title,
+                author = manga.author?.takeIf { it.isNotBlank() }
+                    ?: manga.artist?.takeIf { it.isNotBlank() },
+                source = state.source.name.takeIf { it.isNotBlank() },
+                status = context.stringResource(statusRes),
+                coverModel = manga,
+                chaptersRead = readChapters,
+                chaptersTotal = totalChapters,
+                score = score,
+                accentColor = state.seedColor?.toArgb() ?: 0,
+            ),
+        )
+        ShareCard.share(context, card, "manga_${manga.id}", getMangaUrl(manga, state.source))
+    }
+    // KMK <--
 
     /**
      * Perform a search using the provided query.

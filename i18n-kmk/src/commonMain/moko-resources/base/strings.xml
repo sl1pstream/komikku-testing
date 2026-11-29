@@ -242,4 +242,11 @@
     <string name="pref_discord_show_download_button_summary">Displays a button to download the app</string>
     <string name="pref_discord_show_discord_button">Show Discord Button</string>
     <string name="pref_discord_show_discord_button_summary">Displays a button to join the Discord server</string>
+    <!-- KMK -> -->
+    <string name="action_share_card">Share as image card</string>
+    <string name="share_card_progress">%1$d / %2$d chapters read</string>
+    <string name="share_card_score">★ %1$s</string>
+    <string name="share_card_footer">Shared with Komikku</string>
+    <string name="share_card_error">Could not create the share card</string>
+    <!-- KMK <- -->
 </resources>
