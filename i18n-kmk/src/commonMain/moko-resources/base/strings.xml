@@ -279,7 +279,8 @@
     <string name="tracker_status_considering">Considering</string>
     <!-- KMK <- -->
     <!-- KMK -> -->
-    <string name="action_share_card">Share as image card</string>
+    <string name="action_share_card">Share as image</string>
+    <string name="action_download_card">Download image</string>
     <string name="share_card_progress">%1$d / %2$d chapters read</string>
     <string name="share_card_score">★ %1$s</string>
     <string name="share_card_footer">Shared with Komikku</string>
