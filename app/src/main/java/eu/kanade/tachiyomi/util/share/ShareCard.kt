@@ -68,6 +68,7 @@ object ShareCard {
     }
 
     fun share(context: Context, bitmap: Bitmap, name: String, text: String?) {
+        context.cacheImageDir.mkdirs()
         val file = File(context.cacheImageDir, "share_card_${name}_${System.currentTimeMillis()}.png")
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         context.startActivity(
