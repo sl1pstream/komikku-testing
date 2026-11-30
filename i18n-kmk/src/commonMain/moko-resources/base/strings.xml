@@ -288,6 +288,9 @@
     <!-- KMK <- -->
     <!-- KMK -> -->
     <string name="pref_category_share_card">Share card</string>
+    <string name="pref_share_card_color_source">Card color</string>
+    <string name="pref_share_card_color_app">App accent</string>
+    <string name="pref_share_card_color_cover">Cover color</string>
     <string name="pref_share_card_score">Tracker score</string>
     <string name="pref_share_card_score_summary">Show the highest tracker score on the card</string>
     <string name="pref_share_card_progress">Reading progress</string>
