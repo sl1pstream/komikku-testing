@@ -105,7 +105,7 @@
     <string name="pref_show_new_badges">Show new badges</string>
     <string name="pref_new_badge_style">Badge style</string>
     <string name="pref_new_badge_style_dot">Dot</string>
-    <string name="pref_new_badge_style_pill">New pill</string>
+    <string name="pref_new_badge_style_pill">Pill</string>
     <string name="settings_new_badge">New</string>
     <!-- KMK <- -->
     <!-- Extension section -->
