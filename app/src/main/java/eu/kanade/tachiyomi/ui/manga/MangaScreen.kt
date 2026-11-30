@@ -760,12 +760,14 @@ class MangaScreen(
         val coverColor = manga.asMangaCover().dominantCoverColors?.first ?: state.seedColor?.toArgb()
         val accentColor = if (useCoverColor && coverColor != null) coverColor else appAccentColor
         val appTheme = Injekt.get<UiPreferences>().appTheme().get()
+        val pureBlack = 0xFF000000.toInt()
         val (backgroundColor, textColor) = when (shareCardPreferences.cardBackground().get()) {
             ShareCardPreferences.BG_AMOLED ->
-                getCardSurfaceColors(context, appTheme, isDark = true, isAmoled = true)
+                pureBlack to getCardSurfaceColors(context, appTheme, isDark = true, isAmoled = true).second
             ShareCardPreferences.BG_GRAY ->
                 getCardSurfaceColors(context, appTheme, isDark = true, isAmoled = false)
-            else -> appSurfaceColor to appTextColor
+            else ->
+                (if (appSurfaceColor == pureBlack) pureBlack else appSurfaceColor) to appTextColor
         }
         val statusRes = when (manga.status) {
             SManga.COMPLETED.toLong() -> MR.strings.completed
