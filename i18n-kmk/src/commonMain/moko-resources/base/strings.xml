@@ -290,7 +290,7 @@
     <string name="action_share_card">Share as image</string>
     <string name="action_download_card">Download image</string>
     <string name="share_card_progress">%1$d / %2$d chapters read</string>
-    <string name="share_card_score">★ %1$s</string>
+    <string name="share_card_score">★ %1$s/10</string>
     <string name="share_card_footer">Shared with Komikku</string>
     <string name="share_card_error">Could not create the share card</string>
     <!-- KMK <- -->
