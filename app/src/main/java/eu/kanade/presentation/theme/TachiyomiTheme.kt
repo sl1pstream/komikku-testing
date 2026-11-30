@@ -9,6 +9,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb // KMK --> // KMK <--
 import androidx.compose.ui.platform.LocalContext
 import com.materialkolor.DynamicMaterialExpressiveTheme
 import eu.kanade.domain.ui.UiPreferences
@@ -136,6 +137,19 @@ private fun getThemeColorScheme(
         overrideDarkSurfaceContainers = appTheme != AppTheme.MONET,
     )
 }
+
+// KMK -->
+/** Surface/on-surface colors for a theme variant, used by the image share card. */
+internal fun getCardSurfaceColors(
+    context: Context,
+    appTheme: AppTheme,
+    isDark: Boolean,
+    isAmoled: Boolean,
+): Pair<Int, Int> {
+    val scheme = getThemeColorScheme(context, appTheme, isDark, isAmoled)
+    return scheme.surface.toArgb() to scheme.onSurface.toArgb()
+}
+// KMK <--
 
 private val colorSchemes: Map<AppTheme, BaseColorScheme> = mapOf(
     AppTheme.DEFAULT to TachiyomiColorScheme,

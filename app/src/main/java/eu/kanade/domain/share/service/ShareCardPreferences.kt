@@ -9,9 +9,15 @@ class ShareCardPreferences(
     companion object {
         const val COLOR_APP = 0
         const val COLOR_COVER = 1
+
+        const val BG_GRAY = 0
+        const val BG_AMOLED = 1
+        const val BG_FOLLOW_THEME = 2
     }
 
     fun cardColorSource() = preferenceStore.getInt("pref_share_card_color_source", COLOR_APP)
+
+    fun cardBackground() = preferenceStore.getInt("pref_share_card_background", BG_GRAY)
 
     fun showScore() = preferenceStore.getBoolean("pref_share_card_show_score", true)
 
