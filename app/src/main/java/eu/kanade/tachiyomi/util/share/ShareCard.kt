@@ -117,7 +117,7 @@ object ShareCard {
     }
 
     private fun drawCard(canvas: Canvas, context: Context, data: Data, cover: Bitmap?) {
-        val accent = data.accentColor.let { if (it == 0) 0xFF7E57C2.toInt() else it }
+        val accent = data.accentColor
 
         canvas.drawPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
