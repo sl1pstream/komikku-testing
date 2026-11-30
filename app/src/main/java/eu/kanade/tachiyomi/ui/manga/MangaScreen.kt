@@ -116,6 +116,7 @@ import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.asMangaCover // KMK --> // KMK <--
 import tachiyomi.domain.source.interactor.GetRemoteManga
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.domain.source.service.SourceManager
@@ -236,6 +237,7 @@ class MangaScreen(
     ) {
         // KMK <--
         val haptic = LocalHapticFeedback.current
+        val appAccentColor = MaterialTheme.colorScheme.primary.toArgb()
         val isHttpSource = remember { successState.source is HttpSource }
 
         LaunchedEffect(successState.manga, screenModel.source) {
@@ -369,7 +371,7 @@ class MangaScreen(
                 scope.launchIO {
                     val showScore = Injekt.get<ShareCardPreferences>().showScore().get()
                     val score = if (showScore) screenModel.getTopTrackerScore() else null
-                    runCatching { shareMangaCard(context, successState, score) }
+                    runCatching { shareMangaCard(context, successState, score, appAccentColor) }
                         .onFailure {
                             xLogE("Failed to share manga card", it)
                             withUIContext {
@@ -382,7 +384,7 @@ class MangaScreen(
                 scope.launchIO {
                     val showScore = Injekt.get<ShareCardPreferences>().showScore().get()
                     val score = if (showScore) screenModel.getTopTrackerScore() else null
-                    runCatching { downloadMangaCard(context, successState, score) }
+                    runCatching { downloadMangaCard(context, successState, score, appAccentColor) }
                         .onFailure {
                             xLogE("Failed to save manga card", it)
                             withUIContext {
@@ -740,9 +742,13 @@ class MangaScreen(
         context: Context,
         state: MangaScreenModel.State.Success,
         score: Double?,
+        appAccentColor: Int,
     ): Bitmap {
         val manga = state.manga
         val shareCardPreferences = Injekt.get<ShareCardPreferences>()
+        val useCoverColor = shareCardPreferences.cardColorSource().get() == ShareCardPreferences.COLOR_COVER
+        val coverColor = manga.asMangaCover().dominantCoverColors?.first ?: state.seedColor?.toArgb()
+        val accentColor = if (useCoverColor && coverColor != null) coverColor else appAccentColor
         val statusRes = when (manga.status) {
             SManga.COMPLETED.toLong() -> MR.strings.completed
             SManga.LICENSED.toLong() -> MR.strings.licensed
@@ -769,7 +775,7 @@ class MangaScreen(
                 showAuthors = shareCardPreferences.showAuthors().get(),
                 showStatus = shareCardPreferences.showStatus().get(),
                 showSource = shareCardPreferences.showSource().get(),
-                accentColor = state.seedColor?.toArgb() ?: 0,
+                accentColor = accentColor,
             ),
         )
     }
@@ -778,8 +784,9 @@ class MangaScreen(
         context: Context,
         state: MangaScreenModel.State.Success,
         score: Double?,
+        appAccentColor: Int,
     ) {
-        val card = generateShareCard(context, state, score)
+        val card = generateShareCard(context, state, score, appAccentColor)
         ShareCard.share(
             context,
             card,
@@ -792,8 +799,9 @@ class MangaScreen(
         context: Context,
         state: MangaScreenModel.State.Success,
         score: Double?,
+        appAccentColor: Int,
     ) {
-        val card = generateShareCard(context, state, score)
+        val card = generateShareCard(context, state, score, appAccentColor)
         ShareCard.save(context, card, "manga_${state.manga.id}")
         withUIContext {
             context.toast(context.stringResource(MR.strings.picture_saved))
