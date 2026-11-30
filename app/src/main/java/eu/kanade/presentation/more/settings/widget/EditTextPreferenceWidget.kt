@@ -32,6 +32,9 @@ fun EditTextPreferenceWidget(
     icon: ImageVector?,
     value: String,
     widget: @Composable (() -> Unit)? = null,
+    // KMK -->
+    titleBadge: @Composable (() -> Unit)? = null,
+    // KMK <--
     onConfirm: suspend (String) -> Boolean,
 ) {
     var isDialogShown by remember { mutableStateOf(false) }
@@ -41,6 +44,9 @@ fun EditTextPreferenceWidget(
         subtitle = subtitle?.format(value),
         icon = icon,
         widget = widget,
+        // KMK -->
+        titleBadge = titleBadge,
+        // KMK <--
         onPreferenceClick = { isDialogShown = true },
     )
 

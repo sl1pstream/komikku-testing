@@ -91,7 +91,7 @@ internal fun PreferenceItem(
                         }
                     },
                     // KMK -->
-                    widget = { if (new) NewBadge(style = badgeStyle) },
+                    titleBadge = { if (new) NewBadge(style = badgeStyle) },
                     // KMK <--
                 )
             }
@@ -119,7 +119,7 @@ internal fun PreferenceItem(
                 val value by item.preference.collectAsState()
                 ListPreferenceWidget(
                     // KMK -->
-                    widget = { if (new) NewBadge(style = badgeStyle) },
+                    titleBadge = { if (new) NewBadge(style = badgeStyle) },
                     // KMK <--
                     value = value,
                     title = item.title,
@@ -155,7 +155,7 @@ internal fun PreferenceItem(
                         scope.launch { item.onValueChanged(it) }
                     },
                     // KMK -->
-                    widget = { if (new) NewBadge(style = badgeStyle) },
+                    titleBadge = { if (new) NewBadge(style = badgeStyle) },
                     // KMK <--
                 )
             }
@@ -179,10 +179,10 @@ internal fun PreferenceItem(
                     subtitle = item.subtitle,
                     icon = item.icon,
                     // KMK -->
-                    widget = {
-                        item.widget?.invoke()
-                        if (new) NewBadge(style = badgeStyle)
-                    },
+                    widget = item.widget,
+                    // KMK -->
+                    titleBadge = { if (new) NewBadge(style = badgeStyle) },
+                    // KMK <--
                     onPreferenceClick = {
                         onInteract?.invoke()
                         item.onClick?.invoke()
@@ -198,7 +198,7 @@ internal fun PreferenceItem(
                     icon = item.icon,
                     value = values,
                     // KMK -->
-                    widget = { if (new) NewBadge(style = badgeStyle) },
+                    titleBadge = { if (new) NewBadge(style = badgeStyle) },
                     onConfirm = {
                         // KMK -->
                         onInteract?.invoke()
