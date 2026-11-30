@@ -99,7 +99,6 @@ object SettingsMainScreen : Screen() {
         val badgesEnabled by badgePreferences.badgesEnabled().collectAsState()
         val badgeStyle by badgePreferences.badgeStyle().collectAsState()
         val pendingPanels by badgePreferences.pendingPanels().collectAsState()
-        val pendingParents by badgePreferences.pendingParents().collectAsState()
         val panelIds = remember { items.map { it.screen::class.qualifiedName.orEmpty() }.toSet() }
         val locale = remember { Locale.getDefault().toLanguageTag() }
         LaunchedEffect(panelIds, locale) {
@@ -184,8 +183,7 @@ object SettingsMainScreen : Screen() {
                                 titleBadge = {
                                     val id = item.screen::class.qualifiedName.orEmpty()
                                     val ownBadge = id in pendingPanels && badgePreferences.isNew(id)
-                                    val inheritedBadge = id in pendingParents ||
-                                        badgePreferences.hasUnseenChildren(id)
+                                    val inheritedBadge = badgePreferences.hasAggregatedBadge(id)
                                     if (badgesEnabled && (ownBadge || inheritedBadge)) {
                                         NewBadge(style = badgeStyle)
                                     }
