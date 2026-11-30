@@ -254,6 +254,9 @@ object SettingsAdvancedScreen : SearchableSettings {
                             true
                         }
                     },
+                    // KMK -->
+                    key = "keep_alive",
+                    // KMK <--
                 ),
                 // KMK <--
                 Preference.PreferenceItem.TextPreference(
