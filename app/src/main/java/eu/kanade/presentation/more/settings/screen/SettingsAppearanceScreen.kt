@@ -221,6 +221,14 @@ object SettingsAppearanceScreen : SearchableSettings {
         return Preference.PreferenceGroup(
             title = stringResource(KMR.strings.pref_category_share_card),
             preferenceItems = persistentListOf(
+                Preference.PreferenceItem.ListPreference(
+                    preference = shareCardPreferences.cardColorSource(),
+                    entries = mapOf(
+                        ShareCardPreferences.COLOR_APP to stringResource(KMR.strings.pref_share_card_color_app),
+                        ShareCardPreferences.COLOR_COVER to stringResource(KMR.strings.pref_share_card_color_cover),
+                    ).toImmutableMap(),
+                    title = stringResource(KMR.strings.pref_share_card_color_source),
+                ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = shareCardPreferences.showScore(),
                     title = stringResource(KMR.strings.pref_share_card_score),
