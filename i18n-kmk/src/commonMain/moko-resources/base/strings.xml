@@ -47,10 +47,6 @@
     <string name="action_open_folder">Open folder</string>
     <string name="action_clear_manga">Clear manga</string>
     <string name="action_update">Update</string>
-    <!-- KMK -> -->
-    <string name="pref_dummy_reader_toggle">Dummy reader toggle</string>
-    <string name="pref_dummy_reader_toggle_summary">Does nothing yet.</string>
-    <!-- KMK <- -->
         <!-- History section -->
     <string name="action_filter_unfinished_manga">Unfinished manga</string>
     <string name="action_filter_unfinished_chapter">Unfinished chapter</string>

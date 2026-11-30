@@ -64,13 +64,6 @@ object SettingsReaderScreen : SearchableSettings {
                 title = stringResource(MR.strings.pref_show_reading_mode),
                 subtitle = stringResource(MR.strings.pref_show_reading_mode_summary),
             ),
-            // KMK -->
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.dummyReaderToggle(),
-                title = stringResource(KMR.strings.pref_dummy_reader_toggle),
-                subtitle = stringResource(KMR.strings.pref_dummy_reader_toggle_summary),
-            ),
-            // KMK <--
             Preference.PreferenceItem.SwitchPreference(
                 preference = readerPref.showNavigationOverlayOnStart(),
                 title = stringResource(MR.strings.pref_show_navigation_mode),
