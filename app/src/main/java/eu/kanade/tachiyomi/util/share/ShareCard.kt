@@ -266,7 +266,7 @@ object ShareCard {
 
         data.score?.takeIf { it > 0 }?.let { score ->
             val scorePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (isLight) 0xFF8A5A00.toInt() else 0xFFFFD54F.toInt()
+                color = titleColor
                 textSize = 40f
                 isFakeBoldText = true
             }
