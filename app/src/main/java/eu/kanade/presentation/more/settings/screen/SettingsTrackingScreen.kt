@@ -253,6 +253,18 @@ object SettingsTrackingScreen : SearchableSettings {
                         } + listOf(Preference.PreferenceItem.InfoPreference(enhancedTrackerInfo))
                     ).toImmutableList(),
             ),
+            // KMK -->
+            Preference.PreferenceGroup(
+                title = stringResource(KMR.strings.pref_dummy_tracker_order),
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(KMR.strings.pref_dummy_tracker_order_feature),
+                        subtitle = stringResource(KMR.strings.pref_dummy_tracker_order_feature_summary),
+                        onClick = {},
+                    ),
+                ),
+            ),
+            // KMK <--
         )
     }
 
