@@ -296,5 +296,7 @@
     <string name="pref_share_card_authors_summary">Show the author or artist on the card</string>
     <string name="pref_share_card_status">Status</string>
     <string name="pref_share_card_status_summary">Show the manga status on the card</string>
+    <string name="pref_share_card_source">Source</string>
+    <string name="pref_share_card_source_summary">Show the source badge at the top of the card</string>
     <!-- KMK <- -->
 </resources>
