@@ -18,6 +18,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import androidx.core.graphics.ColorUtils // KMK --> // KMK <--
 import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.ImageRequest
@@ -33,6 +34,7 @@ import kotlinx.coroutines.withContext
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.kmk.KMR
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.max
 
 // KMK -->
@@ -60,6 +62,9 @@ object ShareCard {
         val showStatus: Boolean,
         val showSource: Boolean,
         val accentColor: Int,
+        val backgroundColor: Int,
+        val textColor: Int,
+        val invertAccentIfClose: Boolean,
     )
 
     suspend fun generate(context: Context, data: Data): Bitmap = withContext(Dispatchers.IO) {
@@ -117,7 +122,16 @@ object ShareCard {
     }
 
     private fun drawCard(canvas: Canvas, context: Context, data: Data, cover: Bitmap?) {
-        val accent = data.accentColor
+        val isLight = isLightColor(data.backgroundColor)
+        val accent = if (data.invertAccentIfClose && isTooClose(data.accentColor, data.backgroundColor)) {
+            val inverted = invertColor(data.accentColor)
+            if (isTooClose(inverted, data.backgroundColor)) data.textColor else inverted
+        } else {
+            data.accentColor
+        }
+        val titleColor = withAlpha(data.textColor, 255)
+        val secondaryTextColor = withAlpha(data.textColor, if (isLight) 190 else 180)
+        val mutedTextColor = withAlpha(data.textColor, if (isLight) 150 else 140)
 
         canvas.drawPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -126,8 +140,12 @@ object ShareCard {
                     0f,
                     0f,
                     HEIGHT.toFloat(),
-                    0xFF151A20.toInt(),
-                    0xFF0B0E12.toInt(),
+                    data.backgroundColor,
+                    ColorUtils.blendARGB(
+                        data.backgroundColor,
+                        Color.BLACK,
+                        if (isLight) 0.05f else 0.35f,
+                    ),
                     Shader.TileMode.CLAMP,
                 )
             },
@@ -147,7 +165,9 @@ object ShareCard {
         )
 
         val panel = RectF(48f, 48f, WIDTH - 48f, HEIGHT - 48f)
-        val panelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1B222A.toInt() }
+        val panelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ColorUtils.blendARGB(data.backgroundColor, Color.WHITE, if (isLight) 0.65f else 0.06f)
+        }
         canvas.drawRoundRect(panel, 48f, 48f, panelPaint)
         canvas.drawRoundRect(
             panel,
@@ -184,14 +204,14 @@ object ShareCard {
             y += 74f
         }
 
-        val titlePaint = titlePaintFor(data.title, textWidth)
+        val titlePaint = titlePaintFor(data.title, textWidth, titleColor)
         y += drawText(canvas, data.title, titlePaint, textX, y, textWidth, 3) + 12f
 
         if (data.showAuthors) {
             val author = data.author?.takeIf { it.isNotBlank() && it != data.title }
             if (author != null) {
                 val authorPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0xFFB8C3CE.toInt()
+                    color = secondaryTextColor
                     textSize = 34f
                 }
                 y += drawText(canvas, author, authorPaint, textX, y, textWidth, 2) + 12f
@@ -199,7 +219,7 @@ object ShareCard {
         }
 
         val mutedPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF93A0AD.toInt()
+            color = mutedTextColor
             textSize = 32f
         }
 
@@ -242,7 +262,7 @@ object ShareCard {
 
         data.score?.takeIf { it > 0 }?.let { score ->
             val scorePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFFFD54F.toInt()
+                color = if (isLight) 0xFF8A5A00.toInt() else 0xFFFFD54F.toInt()
                 textSize = 40f
                 isFakeBoldText = true
             }
@@ -255,14 +275,14 @@ object ShareCard {
 
         data.description?.trim()?.takeIf { it.isNotEmpty() }?.let { description ->
             val descriptionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFA8B4C0.toInt()
+                color = secondaryTextColor
                 textSize = 30f
             }
             drawText(canvas, description, descriptionPaint, 96f, 828f, WIDTH - 192f, 5)
         }
 
         val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF6F7D8A.toInt()
+            color = mutedTextColor
             textSize = 28f
         }
         canvas.drawText(
@@ -338,10 +358,10 @@ object ShareCard {
     }
 
     /** Shrinks long titles only as far as needed, never below a readable size. */
-    private fun titlePaintFor(title: String, width: Float): TextPaint {
+    private fun titlePaintFor(title: String, width: Float, color: Int): TextPaint {
         for (size in 66 downTo 48 step 4) {
             val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFFFFFFF.toInt()
+                this.color = color
                 textSize = size.toFloat()
                 isFakeBoldText = true
             }
@@ -353,10 +373,28 @@ object ShareCard {
             if (layout.lineCount <= 3) return paint
         }
         return TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFFFFFF.toInt()
+            this.color = color
             textSize = 48f
             isFakeBoldText = true
         }
+    }
+
+    private fun isLightColor(color: Int): Boolean = luminance(color) > 0.5f
+
+    private fun isTooClose(first: Int, second: Int): Boolean = abs(luminance(first) - luminance(second)) < 0.18f
+
+    private fun invertColor(color: Int): Int = Color.argb(
+        Color.alpha(color),
+        255 - Color.red(color),
+        255 - Color.green(color),
+        255 - Color.blue(color),
+    )
+
+    private fun luminance(color: Int): Float {
+        val red = Color.red(color) / 255f
+        val green = Color.green(color) / 255f
+        val blue = Color.blue(color) / 255f
+        return 0.2126f * red + 0.7152f * green + 0.0722f * blue
     }
 
     private fun withAlpha(color: Int, alpha: Int): Int = color and 0x00FFFFFF or (alpha shl 24)
