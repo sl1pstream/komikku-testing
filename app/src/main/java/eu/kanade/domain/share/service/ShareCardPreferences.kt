@@ -13,5 +13,7 @@ class ShareCardPreferences(
     fun showAuthors() = preferenceStore.getBoolean("pref_share_card_show_authors", true)
 
     fun showStatus() = preferenceStore.getBoolean("pref_share_card_show_status", true)
+
+    fun showSource() = preferenceStore.getBoolean("pref_share_card_show_source", true)
 }
 // KMK <--
