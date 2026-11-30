@@ -46,7 +46,7 @@ fun PreferenceScreen(
     val pendingPanels by badgePreferences.pendingPanels().collectAsState()
     val groupIds = remember(items, screenKey) {
         items.filterIsInstance<Preference.PreferenceGroup>()
-            .map { "$screenKey|${it.title}" }
+            .map { "$screenKey|${it.panelKey ?: it.title}" }
             .toSet()
     }
     val itemIds = remember(items, screenKey) {
@@ -54,7 +54,7 @@ fun PreferenceScreen(
             if (it is Preference.PreferenceGroup) it.preferenceItems else listOf(it)
         }
             .filter(::isBadgeableItem)
-            .map { "$screenKey|item:${it.title}" }
+            .map { "$screenKey|item:${it.panelKey ?: it.title}" }
             .toSet()
     }
     val locale = remember { Locale.getDefault().toLanguageTag() }
@@ -91,10 +91,10 @@ fun PreferenceScreen(
                                 title = preference.title,
                                 // KMK -->
                                 new = badgesEnabled &&
-                                    "$screenKey|${preference.title}" in pendingPanels &&
-                                    badgePreferences.isNew("$screenKey|${preference.title}"),
+                                    "$screenKey|${preference.panelKey ?: preference.title}" in pendingPanels &&
+                                    badgePreferences.isNew("$screenKey|${preference.panelKey ?: preference.title}"),
                                 badgeStyle = badgeStyle,
-                                onClick = { badgePreferences.markSeen("$screenKey|${preference.title}") },
+                                onClick = { badgePreferences.markSeen("$screenKey|${preference.panelKey ?: preference.title}") },
                                 // KMK <--
                             )
                         }
@@ -104,10 +104,10 @@ fun PreferenceScreen(
                             item = item,
                             highlightKey = highlightKey,
                             // KMK -->
-                            new = badgesEnabled && "$screenKey|item:${item.title}" in pendingPanels &&
-                                badgePreferences.isNew("$screenKey|item:${item.title}"),
+                            new = badgesEnabled && "$screenKey|item:${item.panelKey ?: item.title}" in pendingPanels &&
+                                badgePreferences.isNew("$screenKey|item:${item.panelKey ?: item.title}"),
                             badgeStyle = badgeStyle,
-                            onInteract = { badgePreferences.markSeen("$screenKey|item:${item.title}") },
+                            onInteract = { badgePreferences.markSeen("$screenKey|item:${item.panelKey ?: item.title}") },
                             // KMK <--
                         )
                     }
@@ -124,10 +124,10 @@ fun PreferenceScreen(
                         item = preference,
                         highlightKey = highlightKey,
                         // KMK -->
-                        new = badgesEnabled && "$screenKey|item:${preference.title}" in pendingPanels &&
-                            badgePreferences.isNew("$screenKey|item:${preference.title}"),
+                        new = badgesEnabled && "$screenKey|item:${preference.panelKey ?: preference.title}" in pendingPanels &&
+                            badgePreferences.isNew("$screenKey|item:${preference.panelKey ?: preference.title}"),
                         badgeStyle = badgeStyle,
-                        onInteract = { badgePreferences.markSeen("$screenKey|item:${preference.title}") },
+                        onInteract = { badgePreferences.markSeen("$screenKey|item:${preference.panelKey ?: preference.title}") },
                         // KMK <--
                     )
                 }

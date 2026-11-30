@@ -16,6 +16,11 @@ sealed class Preference {
     abstract val title: String
     abstract val enabled: Boolean
 
+    // KMK -->
+    /** Stable, locale-independent identifier used by the "new feature" badges. */
+    open val panelKey: String? get() = null
+    // KMK <--
+
     sealed class PreferenceItem<T, R> : Preference() {
         // SY -->
         abstract val subtitle: CharSequence?
@@ -33,9 +38,15 @@ sealed class Preference {
             override val enabled: Boolean = true,
             val widget: @Composable (() -> Unit)? = null,
             val onClick: (() -> Unit)? = null,
+            // KMK -->
+            val key: String? = null,
+            // KMK <--
         ) : PreferenceItem<String, Unit>() {
             override val icon: ImageVector? = null
             override val onValueChanged: suspend (value: String) -> Unit = {}
+            // KMK -->
+            override val panelKey: String? get() = key
+            // KMK <--
         }
 
         /**
@@ -47,8 +58,14 @@ sealed class Preference {
             override val subtitle: CharSequence? = null,
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (value: Boolean) -> Boolean = { true },
+            // KMK -->
+            val key: String? = null,
+            // KMK <--
         ) : PreferenceItem<Boolean, Boolean>() {
             override val icon: ImageVector? = null
+            // KMK -->
+            override val panelKey: String? get() = key
+            // KMK <--
         }
 
         /**
@@ -63,8 +80,14 @@ sealed class Preference {
             @IntRange(from = 0) val steps: Int = with(valueRange) { (last - first) - 1 },
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (value: Int) -> Unit = {},
+            // KMK -->
+            val key: String? = null,
+            // KMK <--
         ) : PreferenceItem<Int, Unit>() {
             override val icon: ImageVector? = null
+            // KMK -->
+            override val panelKey: String? get() = key
+            // KMK <--
         }
 
         /**
@@ -83,8 +106,12 @@ sealed class Preference {
             override val onValueChanged: suspend (value: T) -> Boolean = { true },
             // KMK -->
             val footer: String? = null,
+            val key: String? = null,
             // KMK <--
         ) : PreferenceItem<T, Boolean>() {
+            // KMK -->
+            override val panelKey: String? get() = key
+            // KMK <--
             internal fun internalSet(value: Any) = preference.set(value as T)
             internal suspend fun internalOnValueChanged(value: Any) = onValueChanged(value as T)
 
@@ -106,7 +133,14 @@ sealed class Preference {
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (value: String) -> Unit = {},
-        ) : PreferenceItem<String, Unit>()
+            // KMK -->
+            val key: String? = null,
+            // KMK <--
+        ) : PreferenceItem<String, Unit>() {
+            // KMK -->
+            override val panelKey: String? get() = key
+            // KMK <--
+        }
 
         /**
          * A [PreferenceItem] that displays a list of entries as a dialog.
@@ -130,7 +164,14 @@ sealed class Preference {
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (value: Set<String>) -> Boolean = { true },
-        ) : PreferenceItem<Set<String>, Boolean>()
+            // KMK -->
+            val key: String? = null,
+            // KMK <--
+        ) : PreferenceItem<Set<String>, Boolean>() {
+            // KMK -->
+            override val panelKey: String? get() = key
+            // KMK <--
+        }
 
         /**
          * A [PreferenceItem] that shows a EditText in the dialog.
@@ -141,8 +182,14 @@ sealed class Preference {
             override val subtitle: String? = "%s",
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (value: String) -> Boolean = { true },
+            // KMK -->
+            val key: String? = null,
+            // KMK <--
         ) : PreferenceItem<String, Boolean>() {
             override val icon: ImageVector? = null
+            // KMK -->
+            override val panelKey: String? get() = key
+            // KMK <--
         }
 
         /**
@@ -152,12 +199,18 @@ sealed class Preference {
             val tracker: Tracker,
             val login: () -> Unit,
             val logout: () -> Unit,
+            // KMK -->
+            val key: String? = null,
+            // KMK <--
         ) : PreferenceItem<String, Unit>() {
             override val title: String = ""
             override val enabled: Boolean = true
             override val subtitle: String? = null
             override val icon: ImageVector? = null
             override val onValueChanged: suspend (value: String) -> Unit = {}
+            // KMK -->
+            override val panelKey: String? get() = key
+            // KMK <--
         }
 
         // AM (CONNECTIONS) -->
@@ -170,30 +223,48 @@ sealed class Preference {
             val login: () -> Unit,
             val openSettings: () -> Unit,
             override val subtitle: String? = null,
+            // KMK -->
+            val key: String? = null,
+            // KMK <--
         ) : PreferenceItem<String, Unit>() {
             override val enabled: Boolean = true
             override val icon: ImageVector? = null
             override val onValueChanged: suspend (newValue: String) -> Unit = {}
+            // KMK -->
+            override val panelKey: String? get() = key
+            // KMK <--
         }
         // <-- AM (CONNECTIONS)
 
         data class InfoPreference(
             override val title: String,
+            // KMK -->
+            val key: String? = null,
+            // KMK <--
         ) : PreferenceItem<String, Unit>() {
             override val subtitle: String? = null
             override val enabled: Boolean = true
             override val icon: ImageVector? = null
             override val onValueChanged: suspend (value: String) -> Unit = {}
+            // KMK -->
+            override val panelKey: String? get() = key
+            // KMK <--
         }
 
         data class CustomPreference(
             override val title: String,
+            // KMK -->
+            val key: String? = null,
+            // KMK <--
             val content: @Composable () -> Unit,
         ) : PreferenceItem<Unit, Unit>() {
             override val enabled: Boolean = true
             override val subtitle: String? = null
             override val icon: ImageVector? = null
             override val onValueChanged: suspend (value: Unit) -> Unit = {}
+            // KMK -->
+            override val panelKey: String? get() = key
+            // KMK <--
         }
     }
 
@@ -202,5 +273,12 @@ sealed class Preference {
         override val enabled: Boolean = true,
 
         val preferenceItems: ImmutableList<PreferenceItem<out Any, out Any>>,
-    ) : Preference()
+        // KMK -->
+        val key: String? = null,
+        // KMK <--
+    ) : Preference() {
+        // KMK -->
+        override val panelKey: String? get() = key
+        // KMK <--
+    }
 }
