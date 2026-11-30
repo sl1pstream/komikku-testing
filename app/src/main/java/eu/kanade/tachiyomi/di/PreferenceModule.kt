@@ -84,6 +84,10 @@ class PreferenceModule(val app: Application) : InjektModule {
         addSingletonFactory { ConnectionsPreferences(get()) }
         // <-- AM (CONNECTIONS)
 
+        // KMK -->
+        addSingletonFactory { eu.kanade.domain.settings.service.SettingsBadgePreferences(get()) }
+        // KMK <--
+
         addSingletonFactory {
             SyncPreferences(get())
         }
