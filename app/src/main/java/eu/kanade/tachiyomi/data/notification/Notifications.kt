@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.util.system.buildNotificationChannel
 import eu.kanade.tachiyomi.util.system.buildNotificationChannelGroup
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR // KMK --> // KMK <--
 
 /**
  * Class to manage the basic information of all the notifications used in the app.
@@ -22,6 +23,11 @@ object Notifications {
      */
     const val CHANNEL_COMMON = "common_channel"
     const val ID_DOWNLOAD_IMAGE = 2
+
+    // KMK -->
+    const val CHANNEL_KEEP_ALIVE = "keep_alive_channel"
+    const val ID_KEEP_ALIVE = -901
+    // KMK <--
 
     // KMK -->
     const val ID_MANGADEX_SESSION_EXPIRED = -801
@@ -151,6 +157,12 @@ object Notifications {
                 buildNotificationChannel(CHANNEL_COMMON, IMPORTANCE_LOW) {
                     setName(context.stringResource(MR.strings.channel_common))
                 },
+                // KMK -->
+                buildNotificationChannel(CHANNEL_KEEP_ALIVE, IMPORTANCE_LOW) {
+                    setName(context.stringResource(KMR.strings.keep_alive_channel))
+                    setShowBadge(false)
+                },
+                // KMK <--
                 buildNotificationChannel(CHANNEL_LIBRARY_PROGRESS, IMPORTANCE_LOW) {
                     setName(context.stringResource(MR.strings.channel_progress))
                     setGroup(GROUP_LIBRARY)

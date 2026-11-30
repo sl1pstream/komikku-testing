@@ -45,6 +45,9 @@
         tools:ignore="ProtectedPermissions" />
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- KMK -> -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- KMK <- -->
 
     <application
         android:name=".App"
@@ -233,6 +236,18 @@
             android:exported="false"
             android:foregroundServiceType="dataSync">
         </service>
+
+        <!-- KMK -> -->
+        <service
+            android:name=".data.keepalive.KeepAliveService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-opted mode to keep Komikku running during long manga reading and browsing sessions." />
+        </service>
+        <!-- KMK <- -->
 
         <receiver
             android:name=".data.notification.NotificationReceiver"
