@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore // KMK --> // KMK <--
+import kotlinx.coroutines.sync.withPermit // KMK --> // KMK <--
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout // KMK --> // KMK <--
 import mihon.domain.manga.model.toDomainManga
@@ -41,6 +43,9 @@ import kotlin.time.Duration.Companion.seconds // KMK --> // KMK <--
 // KMK -->
 /** Per-source budget; below the shared OkHttp call timeout. */
 private val SEARCH_TIMEOUT = 30.seconds
+
+/** Bound the amount of manga metadata and covers retained from one source. */
+private const val MAX_RESULTS_PER_SOURCE = 100
 // KMK <--
 
 abstract class SearchScreenModel(
@@ -53,7 +58,11 @@ abstract class SearchScreenModel(
     private val preferences: SourcePreferences = Injekt.get(),
 ) : StateScreenModel<SearchScreenModel.State>(initialState) {
 
-    private val coroutineDispatcher = Dispatchers.IO.limitedParallelism(5)
+    // KMK -->
+    // A semaphore limits concurrent requests without capping IO threads: a source blocked in a
+    // Cloudflare WebView cannot starve the whole dispatcher.
+    private val requestSemaphore = Semaphore(5)
+    // KMK <--
     private var searchJob: Job? = null
 
     private val enabledLanguages = sourcePreferences.enabledLanguages().get()
@@ -196,15 +205,26 @@ abstract class SearchScreenModel(
                     try {
                         // KMK -->
                         val page = withTimeout(SEARCH_TIMEOUT) {
-                            withContext(coroutineDispatcher) {
-                                source.getSearchManga(1, query.sanitize(), source.getFilterList())
+                            // KMK -->
+                            requestSemaphore.withPermit {
+                                withContext(Dispatchers.IO) {
+                                    source.getSearchManga(1, query.sanitize(), source.getFilterList())
+                                }
                             }
+                            // KMK <--
                         }
+                        // KMK <--
+
+                        // KMK -->
+                        if (!isActive) return@async
                         // KMK <--
 
                         val titles = page.mangas
                             .map { it.toDomainManga(source.id) }
                             .distinctBy { it.url }
+                            // KMK -->
+                            .take(MAX_RESULTS_PER_SOURCE)
+                            // KMK <--
                             .let { networkToLocalManga(it) }
 
                         if (isActive) {
@@ -230,6 +250,14 @@ abstract class SearchScreenModel(
                 .awaitAll()
         }
     }
+
+    // KMK -->
+    override fun onDispose() {
+        searchJob?.cancel()
+        searchJob = null
+        super.onDispose()
+    }
+    // KMK <--
 
     private fun updateItems(items: Map<Source, SearchItemResult>) {
         mutableState.update {
