@@ -19,6 +19,10 @@ class BasePreferences(
 
     fun incognitoMode() = preferenceStore.getBoolean(Preference.appStateKey("incognito_mode"), false)
 
+    // KMK -->
+    fun keepAlive() = preferenceStore.getBoolean("pref_keep_alive", false)
+    // KMK <--
+
     fun extensionInstaller() = ExtensionInstallerPreference(context, preferenceStore)
 
     fun shownOnboardingFlow() = preferenceStore.getBoolean(Preference.appStateKey("onboarding_complete"), false)
