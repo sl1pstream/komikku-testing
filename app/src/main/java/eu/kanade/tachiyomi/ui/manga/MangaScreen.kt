@@ -46,6 +46,7 @@ import eu.kanade.core.util.ifSourcesLoaded
 import eu.kanade.domain.manga.model.hasCustomCover
 import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.domain.share.service.ShareCardPreferences // KMK --> // KMK <--
+import eu.kanade.domain.ui.UiPreferences // KMK --> // KMK <--
 import eu.kanade.presentation.browse.components.BulkFavoriteDialogs
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.components.NavigatorAdaptiveSheet
@@ -60,6 +61,7 @@ import eu.kanade.presentation.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.manga.components.SetIntervalDialog
 import eu.kanade.presentation.more.settings.screen.SettingsEhScreen
 import eu.kanade.presentation.theme.TachiyomiTheme
+import eu.kanade.presentation.theme.getCardSurfaceColors // KMK --> // KMK <--
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
@@ -238,6 +240,8 @@ class MangaScreen(
         // KMK <--
         val haptic = LocalHapticFeedback.current
         val appAccentColor = MaterialTheme.colorScheme.primary.toArgb()
+        val appSurfaceColor = MaterialTheme.colorScheme.surface.toArgb()
+        val appTextColor = MaterialTheme.colorScheme.onSurface.toArgb()
         val isHttpSource = remember { successState.source is HttpSource }
 
         LaunchedEffect(successState.manga, screenModel.source) {
@@ -371,7 +375,9 @@ class MangaScreen(
                 scope.launchIO {
                     val showScore = Injekt.get<ShareCardPreferences>().showScore().get()
                     val score = if (showScore) screenModel.getTopTrackerScore() else null
-                    runCatching { shareMangaCard(context, successState, score, appAccentColor) }
+                    runCatching {
+                        shareMangaCard(context, successState, score, appAccentColor, appSurfaceColor, appTextColor)
+                    }
                         .onFailure {
                             xLogE("Failed to share manga card", it)
                             withUIContext {
@@ -384,7 +390,9 @@ class MangaScreen(
                 scope.launchIO {
                     val showScore = Injekt.get<ShareCardPreferences>().showScore().get()
                     val score = if (showScore) screenModel.getTopTrackerScore() else null
-                    runCatching { downloadMangaCard(context, successState, score, appAccentColor) }
+                    runCatching {
+                        downloadMangaCard(context, successState, score, appAccentColor, appSurfaceColor, appTextColor)
+                    }
                         .onFailure {
                             xLogE("Failed to save manga card", it)
                             withUIContext {
@@ -750,12 +758,22 @@ class MangaScreen(
         state: MangaScreenModel.State.Success,
         score: Double?,
         appAccentColor: Int,
+        appSurfaceColor: Int,
+        appTextColor: Int,
     ): Bitmap {
         val manga = state.manga
         val shareCardPreferences = Injekt.get<ShareCardPreferences>()
         val useCoverColor = shareCardPreferences.cardColorSource().get() == ShareCardPreferences.COLOR_COVER
         val coverColor = manga.asMangaCover().dominantCoverColors?.first ?: state.seedColor?.toArgb()
         val accentColor = if (useCoverColor && coverColor != null) coverColor else appAccentColor
+        val appTheme = Injekt.get<UiPreferences>().appTheme().get()
+        val (backgroundColor, textColor) = when (shareCardPreferences.cardBackground().get()) {
+            ShareCardPreferences.BG_AMOLED ->
+                getCardSurfaceColors(context, appTheme, isDark = true, isAmoled = true)
+            ShareCardPreferences.BG_GRAY ->
+                getCardSurfaceColors(context, appTheme, isDark = true, isAmoled = false)
+            else -> appSurfaceColor to appTextColor
+        }
         val statusRes = when (manga.status) {
             SManga.COMPLETED.toLong() -> MR.strings.completed
             SManga.LICENSED.toLong() -> MR.strings.licensed
@@ -783,6 +801,9 @@ class MangaScreen(
                 showStatus = shareCardPreferences.showStatus().get(),
                 showSource = shareCardPreferences.showSource().get(),
                 accentColor = accentColor,
+                backgroundColor = backgroundColor,
+                textColor = textColor,
+                invertAccentIfClose = useCoverColor,
             ),
         )
     }
@@ -792,8 +813,10 @@ class MangaScreen(
         state: MangaScreenModel.State.Success,
         score: Double?,
         appAccentColor: Int,
+        appSurfaceColor: Int,
+        appTextColor: Int,
     ) {
-        val card = generateShareCard(context, state, score, appAccentColor)
+        val card = generateShareCard(context, state, score, appAccentColor, appSurfaceColor, appTextColor)
         ShareCard.share(
             context,
             card,
@@ -807,8 +830,10 @@ class MangaScreen(
         state: MangaScreenModel.State.Success,
         score: Double?,
         appAccentColor: Int,
+        appSurfaceColor: Int,
+        appTextColor: Int,
     ) {
-        val card = generateShareCard(context, state, score, appAccentColor)
+        val card = generateShareCard(context, state, score, appAccentColor, appSurfaceColor, appTextColor)
         ShareCard.save(context, card, "manga_${state.manga.id}")
         withUIContext {
             context.toast(context.stringResource(MR.strings.picture_saved))
