@@ -101,9 +101,24 @@ object SettingsMainScreen : Screen() {
         val pendingPanels by badgePreferences.pendingPanels().collectAsState()
         val panelIds = remember { items.map { it.screen::class.qualifiedName.orEmpty() }.toSet() }
         val locale = remember { Locale.getDefault().toLanguageTag() }
+        // KMK -->
+        val eagerPanels = items.mapNotNull { item ->
+            val screen = item.screen as? SearchableSettings ?: return@mapNotNull null
+            val screenKey = item.screen::class.qualifiedName.orEmpty()
+            val ids = screen.getPanelKeys().map { "$screenKey|$it" }.toSet()
+            ids.takeIf { it.isNotEmpty() }?.let { screenKey to it }
+        }
+        // KMK <--
         LaunchedEffect(panelIds, locale) {
             badgePreferences.reconcile("main", panelIds, locale)
         }
+        // KMK -->
+        eagerPanels.forEach { (screenKey, ids) ->
+            LaunchedEffect(screenKey, ids, locale) {
+                badgePreferences.reconcile(screenKey, ids, locale)
+            }
+        }
+        // KMK <--
         // KMK <--
 
         Scaffold(
