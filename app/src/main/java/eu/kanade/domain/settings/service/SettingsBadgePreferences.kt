@@ -28,6 +28,12 @@ class SettingsBadgePreferences(
 
     fun isNew(id: String): Boolean = id in pendingPanels.get() && id !in seenPanels.get()
 
+    /** True while any group or item inside this settings screen still has an unseen badge. */
+    fun hasUnseenChildren(screenKey: String): Boolean {
+        val prefix = "$screenKey|"
+        return pendingPanels.get().any { it.startsWith(prefix) && isNew(it) }
+    }
+
     fun markSeen(id: String) {
         seenPanels.set(seenPanels.get() + id)
         pendingPanels.set(pendingPanels.get() - id)
