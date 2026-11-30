@@ -228,7 +228,21 @@ object SettingsAppearanceScreen : SearchableSettings {
                         ShareCardPreferences.COLOR_COVER to stringResource(KMR.strings.pref_share_card_color_cover),
                     ).toImmutableMap(),
                     title = stringResource(KMR.strings.pref_share_card_color_source),
+                    // KMK -->
+                    footer = stringResource(KMR.strings.pref_share_card_color_footer),
+                    // KMK <--
                 ),
+                // KMK -->
+                Preference.PreferenceItem.ListPreference(
+                    preference = shareCardPreferences.cardBackground(),
+                    entries = mapOf(
+                        ShareCardPreferences.BG_GRAY to stringResource(KMR.strings.pref_share_card_background_gray),
+                        ShareCardPreferences.BG_AMOLED to stringResource(KMR.strings.pref_share_card_background_amoled),
+                        ShareCardPreferences.BG_FOLLOW_THEME to stringResource(KMR.strings.pref_share_card_background_follow),
+                    ).toImmutableMap(),
+                    title = stringResource(KMR.strings.pref_share_card_background),
+                ),
+                // KMK <--
                 Preference.PreferenceItem.SwitchPreference(
                     preference = shareCardPreferences.showScore(),
                     title = stringResource(KMR.strings.pref_share_card_score),
