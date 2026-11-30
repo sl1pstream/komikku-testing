@@ -50,6 +50,13 @@ object SettingsReaderScreen : SearchableSettings {
                     .toImmutableMap(),
                 title = stringResource(MR.strings.pref_viewer_type),
             ),
+            // KMK -->
+            Preference.PreferenceItem.SwitchPreference(
+                preference = readerPref.dummyReaderToggle(),
+                title = stringResource(KMR.strings.pref_dummy_reader_toggle),
+                subtitle = stringResource(KMR.strings.pref_dummy_reader_toggle_summary),
+            ),
+            // KMK <--
             Preference.PreferenceItem.ListPreference(
                 preference = readerPref.doubleTapAnimSpeed(),
                 entries = persistentMapOf(
