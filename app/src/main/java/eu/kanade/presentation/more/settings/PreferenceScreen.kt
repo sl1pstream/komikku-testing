@@ -60,7 +60,6 @@ fun PreferenceScreen(
     val locale = remember { Locale.getDefault().toLanguageTag() }
     LaunchedEffect(groupIds, itemIds, locale, screenKey) {
         badgePreferences.reconcile(screenKey, groupIds + itemIds, locale)
-        badgePreferences.clearParentBadgeIfEmpty(screenKey)
     }
     // KMK <--
     val highlightKey = SearchableSettings.highlightKey
