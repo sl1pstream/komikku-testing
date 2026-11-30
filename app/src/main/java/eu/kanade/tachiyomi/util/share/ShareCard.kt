@@ -58,6 +58,7 @@ object ShareCard {
         val showProgress: Boolean,
         val showAuthors: Boolean,
         val showStatus: Boolean,
+        val showSource: Boolean,
         val accentColor: Int,
     )
 
@@ -165,22 +166,8 @@ object ShareCard {
         val textWidth = WIDTH - 48f - textX - 48f
         var y = 196f
 
-        val titlePaint = titlePaintFor(data.title, textWidth)
-        y += drawText(canvas, data.title, titlePaint, textX, y, textWidth, 3) + 18f
-
-        if (data.showAuthors) {
-            val author = data.author?.takeIf { it.isNotBlank() && it != data.title }
-            if (author != null) {
-                val authorPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0xFFB8C3CE.toInt()
-                    textSize = 34f
-                }
-                y += drawText(canvas, author, authorPaint, textX, y, textWidth, 2) + 16f
-            }
-        }
-
         val source = data.source?.takeIf { it.isNotBlank() }
-        if (source != null) {
+        if (data.showSource && source != null) {
             val chipPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = withAlpha(accent, 255)
                 textSize = 30f
@@ -194,7 +181,21 @@ object ShareCard {
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(accent, 35) },
             )
             canvas.drawText(source, textX + 22f, y + 39f, chipPaint)
-            y += 80f
+            y += 74f
+        }
+
+        val titlePaint = titlePaintFor(data.title, textWidth)
+        y += drawText(canvas, data.title, titlePaint, textX, y, textWidth, 3) + 12f
+
+        if (data.showAuthors) {
+            val author = data.author?.takeIf { it.isNotBlank() && it != data.title }
+            if (author != null) {
+                val authorPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFB8C3CE.toInt()
+                    textSize = 34f
+                }
+                y += drawText(canvas, author, authorPaint, textX, y, textWidth, 2) + 12f
+            }
         }
 
         val mutedPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -204,7 +205,7 @@ object ShareCard {
 
         if (data.showStatus) {
             data.status?.let {
-                y += drawText(canvas, it, mutedPaint, textX, y, textWidth, 1) + 20f
+                y += drawText(canvas, it, mutedPaint, textX, y, textWidth, 1) + 12f
             }
         }
 

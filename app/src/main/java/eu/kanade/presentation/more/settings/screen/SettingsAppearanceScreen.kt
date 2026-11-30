@@ -241,6 +241,11 @@ object SettingsAppearanceScreen : SearchableSettings {
                     title = stringResource(KMR.strings.pref_share_card_status),
                     subtitle = stringResource(KMR.strings.pref_share_card_status_summary),
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = shareCardPreferences.showSource(),
+                    title = stringResource(KMR.strings.pref_share_card_source),
+                    subtitle = stringResource(KMR.strings.pref_share_card_source_summary),
+                ),
             ),
         )
     }
