@@ -53,6 +53,7 @@ import eu.kanade.tachiyomi.data.coil.PagePreviewFetcher
 import eu.kanade.tachiyomi.data.coil.PagePreviewKeyer
 import eu.kanade.tachiyomi.data.coil.TachiyomiImageDecoder
 import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
+import eu.kanade.tachiyomi.data.keepalive.KeepAliveService // KMK --> // KMK <--
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.sync.SyncDataJob
 import eu.kanade.tachiyomi.di.AppModule
@@ -161,6 +162,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
 
         setupNotificationChannels()
+
+        // KMK -->
+        if (basePreferences.keepAlive.get()) {
+            KeepAliveService.start(this)
+        }
+        // KMK <--
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 
