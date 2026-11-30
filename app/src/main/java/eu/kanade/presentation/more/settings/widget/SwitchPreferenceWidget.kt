@@ -24,9 +24,6 @@ fun SwitchPreferenceWidget(
     // KMK <--
     checked: Boolean = false,
     onCheckedChanged: (Boolean) -> Unit,
-    // KMK -->
-    titleBadge: @Composable (() -> Unit)? = null,
-    // KMK <--
 ) {
     TextPreferenceWidget(
         modifier = modifier,
@@ -40,9 +37,6 @@ fun SwitchPreferenceWidget(
                 modifier = Modifier.padding(start = TrailingWidgetBuffer),
             )
         },
-        // KMK -->
-        titleBadge = titleBadge,
-        // KMK <--
         onPreferenceClick = { onCheckedChanged(!checked) },
     )
 }

@@ -18,12 +18,6 @@ interface SearchableSettings : Screen {
     @Composable
     fun getPreferences(): List<Preference>
 
-    // KMK -->
-    /** Stable child-panel IDs known before this screen is opened. */
-    @Composable
-    fun getPanelKeys(): Set<String> = emptySet()
-    // KMK <--
-
     @Composable
     fun RowScope.AppBarAction() {
     }
@@ -33,9 +27,6 @@ interface SearchableSettings : Screen {
         val handleBack = LocalBackPress.current
         PreferenceScaffold(
             titleRes = getTitleRes(),
-            // KMK -->
-            screenKey = this::class.qualifiedName.orEmpty(),
-            // KMK <--
             onBackPressed = if (handleBack != null) handleBack::invoke else null,
             actions = { AppBarAction() },
             itemsProvider = { getPreferences() },

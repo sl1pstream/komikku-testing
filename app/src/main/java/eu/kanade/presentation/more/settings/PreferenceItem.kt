@@ -16,13 +16,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import eu.kanade.domain.settings.service.SettingsBadgePreferences // KMK --> // KMK <--
 import eu.kanade.presentation.more.settings.widget.ConnectionPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.EditTextPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.InfoWidget
 import eu.kanade.presentation.more.settings.widget.ListPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.MultiSelectListPreferenceWidget
-import eu.kanade.presentation.more.settings.widget.NewBadge // KMK --> // KMK <--
 import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
 import eu.kanade.presentation.more.settings.widget.PrefsVerticalPadding
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
@@ -61,11 +59,6 @@ fun StatusWrapper(
 internal fun PreferenceItem(
     item: Preference.PreferenceItem<*, *>,
     highlightKey: String?,
-    // KMK -->
-    new: Boolean = false,
-    badgeStyle: Int = SettingsBadgePreferences.STYLE_DOT,
-    onInteract: (() -> Unit)? = null,
-    // KMK <--
 ) {
     val scope = rememberCoroutineScope()
     StatusWrapper(
@@ -81,18 +74,12 @@ internal fun PreferenceItem(
                     icon = item.icon,
                     checked = value,
                     onCheckedChanged = { newValue ->
-                        // KMK -->
-                        onInteract?.invoke()
-                        // KMK <--
                         scope.launch {
                             if (item.onValueChanged(newValue)) {
                                 item.preference.set(newValue)
                             }
                         }
                     },
-                    // KMK -->
-                    titleBadge = { if (new) NewBadge(style = badgeStyle) },
-                    // KMK <--
                 )
             }
             is Preference.PreferenceItem.SliderPreference -> {
@@ -118,18 +105,12 @@ internal fun PreferenceItem(
             is Preference.PreferenceItem.ListPreference<*> -> {
                 val value by item.preference.collectAsState()
                 ListPreferenceWidget(
-                    // KMK -->
-                    titleBadge = { if (new) NewBadge(style = badgeStyle) },
-                    // KMK <--
                     value = value,
                     title = item.title,
                     subtitle = item.internalSubtitleProvider(value, item.entries),
                     icon = item.icon,
                     entries = item.entries,
                     onValueChange = { newValue ->
-                        // KMK -->
-                        onInteract?.invoke()
-                        // KMK <--
                         scope.launch {
                             if (item.internalOnValueChanged(newValue!!)) {
                                 item.internalSet(newValue)
@@ -148,15 +129,7 @@ internal fun PreferenceItem(
                     subtitle = item.subtitleProvider(item.value, item.entries),
                     icon = item.icon,
                     entries = item.entries,
-                    onValueChange = {
-                        // KMK -->
-                        onInteract?.invoke()
-                        // KMK <--
-                        scope.launch { item.onValueChanged(it) }
-                    },
-                    // KMK -->
-                    titleBadge = { if (new) NewBadge(style = badgeStyle) },
-                    // KMK <--
+                    onValueChange = { scope.launch { item.onValueChanged(it) } },
                 )
             }
             is Preference.PreferenceItem.MultiSelectListPreference -> {
@@ -178,16 +151,8 @@ internal fun PreferenceItem(
                     title = item.title,
                     subtitle = item.subtitle,
                     icon = item.icon,
-                    // KMK -->
                     widget = item.widget,
-                    // KMK -->
-                    titleBadge = { if (new) NewBadge(style = badgeStyle) },
-                    // KMK <--
-                    onPreferenceClick = {
-                        onInteract?.invoke()
-                        item.onClick?.invoke()
-                    },
-                    // KMK <--
+                    onPreferenceClick = item.onClick,
                 )
             }
             is Preference.PreferenceItem.EditTextPreference -> {
@@ -197,17 +162,11 @@ internal fun PreferenceItem(
                     subtitle = item.subtitle,
                     icon = item.icon,
                     value = values,
-                    // KMK -->
-                    titleBadge = { if (new) NewBadge(style = badgeStyle) },
                     onConfirm = {
-                        // KMK -->
-                        onInteract?.invoke()
-                        // KMK <--
                         val accepted = item.onValueChanged(it)
                         if (accepted) item.preference.set(it)
                         accepted
                     },
-                    // KMK <--
                 )
             }
             is Preference.PreferenceItem.TrackerPreference -> {

@@ -114,11 +114,6 @@ object SettingsAdvancedScreen : SearchableSettings {
     @Composable
     override fun getTitleRes() = MR.strings.pref_category_advanced
 
-    // KMK -->
-    @Composable
-    override fun getPanelKeys(): Set<String> = setOf("item:keep_alive")
-    // KMK <--
-
     @Composable
     override fun getPreferences(): List<Preference> {
         val scope = rememberCoroutineScope()
@@ -254,9 +249,6 @@ object SettingsAdvancedScreen : SearchableSettings {
                             true
                         }
                     },
-                    // KMK -->
-                    key = "keep_alive",
-                    // KMK <--
                 ),
                 // KMK <--
                 Preference.PreferenceItem.TextPreference(

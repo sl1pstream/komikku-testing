@@ -10,9 +10,6 @@ import tachiyomi.presentation.core.i18n.stringResource
 @Composable
 fun PreferenceScaffold(
     titleRes: StringResource,
-    // KMK -->
-    screenKey: String = "",
-    // KMK <--
     actions: @Composable RowScope.() -> Unit = {},
     onBackPressed: (() -> Unit)? = null,
     itemsProvider: @Composable () -> List<Preference>,
@@ -30,9 +27,6 @@ fun PreferenceScaffold(
             PreferenceScreen(
                 items = itemsProvider(),
                 contentPadding = contentPadding,
-                // KMK -->
-                screenKey = screenKey,
-                // KMK <--
             )
         },
     )
