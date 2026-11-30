@@ -759,7 +759,7 @@ class MangaScreen(
         val useCoverColor = shareCardPreferences.cardColorSource().get() == ShareCardPreferences.COLOR_COVER
         val coverColor = manga.asMangaCover().dominantCoverColors?.first ?: state.seedColor?.toArgb()
         val accentColor = if (useCoverColor && coverColor != null) coverColor else appAccentColor
-        val appTheme = Injekt.get<UiPreferences>().appTheme().get()
+        val appTheme = Injekt.get<UiPreferences>().appTheme.get()
         val pureBlack = 0xFF000000.toInt()
         val (backgroundColor, textColor) = when (shareCardPreferences.cardBackground().get()) {
             ShareCardPreferences.BG_AMOLED ->
