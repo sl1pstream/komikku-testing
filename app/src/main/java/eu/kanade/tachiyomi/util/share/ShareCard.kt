@@ -166,7 +166,11 @@ object ShareCard {
 
         val panel = RectF(48f, 48f, WIDTH - 48f, HEIGHT - 48f)
         val panelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ColorUtils.blendARGB(data.backgroundColor, Color.WHITE, if (isLight) 0.65f else 0.06f)
+            color = if (data.backgroundColor == 0xFF000000.toInt()) {
+                Color.BLACK
+            } else {
+                ColorUtils.blendARGB(data.backgroundColor, Color.WHITE, if (isLight) 0.65f else 0.06f)
+            }
         }
         canvas.drawRoundRect(panel, 48f, 48f, panelPaint)
         canvas.drawRoundRect(
