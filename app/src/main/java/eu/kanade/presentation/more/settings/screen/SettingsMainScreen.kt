@@ -27,6 +27,7 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue // KMK --> // KMK <--
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,9 +40,11 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.domain.settings.service.SettingsBadgePreferences // KMK --> // KMK <--
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
+import eu.kanade.presentation.more.settings.widget.NewBadge // KMK --> // KMK <--
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
@@ -54,6 +57,10 @@ import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState // KMK --> // KMK <--
+import uy.kohesive.injekt.Injekt // KMK --> // KMK <--
+import uy.kohesive.injekt.api.get // KMK --> // KMK <--
+import java.util.Locale // KMK --> // KMK <--
 import cafe.adriel.voyager.core.screen.Screen as VoyagerScreen
 
 object SettingsMainScreen : Screen() {
@@ -87,6 +94,17 @@ object SettingsMainScreen : Screen() {
         val backPress = LocalBackPress.currentOrThrow
         val containerColor = if (twoPane) getPalerSurface() else MaterialTheme.colorScheme.surface
         val topBarState = rememberTopAppBarState()
+        // KMK -->
+        val badgePreferences = remember { Injekt.get<SettingsBadgePreferences>() }
+        val badgesEnabled by badgePreferences.badgesEnabled().collectAsState()
+        val badgeStyle by badgePreferences.badgeStyle().collectAsState()
+        val pendingPanels by badgePreferences.pendingPanels().collectAsState()
+        val panelIds = remember { items.map { it.screen::class.qualifiedName.orEmpty() }.toSet() }
+        val locale = remember { Locale.getDefault().toLanguageTag() }
+        LaunchedEffect(panelIds, locale) {
+            badgePreferences.reconcile("main", panelIds, locale)
+        }
+        // KMK <--
 
         Scaffold(
             topBarScrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(topBarState),
@@ -161,7 +179,23 @@ object SettingsMainScreen : Screen() {
                                 title = stringResource(item.titleRes),
                                 subtitle = item.formatSubtitle(),
                                 icon = item.icon,
-                                onPreferenceClick = { navigator.navigate(item.screen, twoPane) },
+                                // KMK -->
+                                widget = {
+                                    val id = item.screen::class.qualifiedName.orEmpty()
+                                    if (badgesEnabled && id in pendingPanels && badgePreferences.isNew(id)) {
+                                        NewBadge(
+                                            style = badgeStyle,
+                                            modifier = Modifier.padding(end = 16.dp),
+                                        )
+                                    }
+                                },
+                                // KMK <--
+                                onPreferenceClick = {
+                                    // KMK -->
+                                    badgePreferences.markSeen(item.screen::class.qualifiedName.orEmpty())
+                                    // KMK <--
+                                    navigator.navigate(item.screen, twoPane)
+                                },
                             )
                         }
                     }

@@ -61,6 +61,9 @@ object SettingsAppearanceScreen : SearchableSettings {
             getNavbarGroup(uiPreferences = uiPreferences),
             getForkGroup(uiPreferences = uiPreferences),
             // SY <--
+            // KMK -->
+            getNewBadgesGroup(),
+            // KMK <--
         )
     }
 
@@ -406,6 +409,37 @@ object SettingsAppearanceScreen : SearchableSettings {
         )
     }
     // SY <--
+
+    // KMK -->
+    @Composable
+    private fun getNewBadgesGroup(): Preference.PreferenceGroup {
+        val badgePreferences = remember {
+            Injekt.get<eu.kanade.domain.settings.service.SettingsBadgePreferences>()
+        }
+        val badgesEnabled by badgePreferences.badgesEnabled().collectAsState()
+
+        return Preference.PreferenceGroup(
+            title = stringResource(KMR.strings.pref_category_new_badges),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = badgePreferences.badgesEnabled(),
+                    title = stringResource(KMR.strings.pref_show_new_badges),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = badgePreferences.badgeStyle(),
+                    entries = mapOf(
+                        eu.kanade.domain.settings.service.SettingsBadgePreferences.STYLE_DOT to
+                            stringResource(KMR.strings.pref_new_badge_style_dot),
+                        eu.kanade.domain.settings.service.SettingsBadgePreferences.STYLE_PILL to
+                            stringResource(KMR.strings.pref_new_badge_style_pill),
+                    ).toImmutableMap(),
+                    title = stringResource(KMR.strings.pref_new_badge_style),
+                    enabled = badgesEnabled,
+                ),
+            ),
+        )
+    }
+    // KMK <--
 }
 
 private val DateFormats = listOf(

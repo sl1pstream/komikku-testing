@@ -8,13 +8,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue // KMK --> // KMK <--
+import androidx.compose.runtime.remember // KMK --> // KMK <--
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
+import eu.kanade.domain.settings.service.SettingsBadgePreferences // KMK --> // KMK <--
 import eu.kanade.presentation.more.settings.screen.SearchableSettings
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import kotlinx.coroutines.delay
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
+import tachiyomi.presentation.core.util.collectAsState // KMK --> // KMK <--
+import uy.kohesive.injekt.Injekt // KMK --> // KMK <--
+import uy.kohesive.injekt.api.get // KMK --> // KMK <--
+import java.util.Locale // KMK --> // KMK <--
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -27,8 +34,26 @@ fun PreferenceScreen(
     items: List<Preference>,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    // KMK -->
+    screenKey: String = "",
+    // KMK <--
 ) {
     val state = rememberLazyListState()
+    // KMK -->
+    val badgePreferences = remember { Injekt.get<SettingsBadgePreferences>() }
+    val badgesEnabled by badgePreferences.badgesEnabled().collectAsState()
+    val badgeStyle by badgePreferences.badgeStyle().collectAsState()
+    val pendingPanels by badgePreferences.pendingPanels().collectAsState()
+    val groupIds = remember(items, screenKey) {
+        items.filterIsInstance<Preference.PreferenceGroup>()
+            .map { "$screenKey|${it.title}" }
+            .toSet()
+    }
+    val locale = remember { Locale.getDefault().toLanguageTag() }
+    LaunchedEffect(groupIds, locale, screenKey) {
+        badgePreferences.reconcile(screenKey, groupIds, locale)
+    }
+    // KMK <--
     val highlightKey = SearchableSettings.highlightKey
     if (highlightKey != null) {
         LaunchedEffect(Unit) {
@@ -54,7 +79,16 @@ fun PreferenceScreen(
 
                     item {
                         Column {
-                            PreferenceGroupHeader(title = preference.title)
+                            PreferenceGroupHeader(
+                                title = preference.title,
+                                // KMK -->
+                                new = badgesEnabled &&
+                                    "$screenKey|${preference.title}" in pendingPanels &&
+                                    badgePreferences.isNew("$screenKey|${preference.title}"),
+                                badgeStyle = badgeStyle,
+                                onClick = { badgePreferences.markSeen("$screenKey|${preference.title}") },
+                                // KMK <--
+                            )
                         }
                     }
                     items(preference.preferenceItems) { item ->

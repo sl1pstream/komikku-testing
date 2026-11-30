@@ -1,0 +1,59 @@
+// KMK -->
+package eu.kanade.domain.settings.service
+
+import tachiyomi.core.common.preference.PreferenceStore
+
+class SettingsBadgePreferences(
+    private val preferenceStore: PreferenceStore,
+) {
+    companion object {
+        const val STYLE_DOT = 0
+        const val STYLE_PILL = 1
+    }
+
+    fun badgesEnabled() = preferenceStore.getBoolean("settings_badge_enabled", true)
+
+    fun badgeStyle() = preferenceStore.getInt("settings_badge_style", STYLE_DOT)
+
+    private val baselinePanels = preferenceStore.getStringSet("settings_badge_baseline", emptySet())
+    private val initializedScreens = preferenceStore.getStringSet("settings_badge_screens", emptySet())
+    private val pendingPanels = preferenceStore.getStringSet("settings_badge_pending", emptySet())
+    private val seenPanels = preferenceStore.getStringSet("settings_badge_seen", emptySet())
+    private val baselineLocale = preferenceStore.getString("settings_badge_locale", "")
+
+    fun pendingPanels() = pendingPanels
+
+    fun isNew(id: String): Boolean = id in pendingPanels.get() && id !in seenPanels.get()
+
+    fun markSeen(id: String) {
+        seenPanels.set(seenPanels.get() + id)
+        pendingPanels.set(pendingPanels.get() - id)
+    }
+
+    /**
+     * Compares the panels currently shown by one settings screen with the baseline saved
+     * for that screen. The first observation seeds the baseline (fresh-install behavior);
+     * later observations add newly appeared IDs to the pending set.
+     */
+    fun reconcile(screenKey: String, currentIds: Set<String>, locale: String) {
+        if (baselineLocale.get() != locale) {
+            baselinePanels.set(emptySet())
+            initializedScreens.set(emptySet())
+            pendingPanels.set(emptySet())
+            baselineLocale.set(locale)
+        }
+
+        if (screenKey !in initializedScreens.get()) {
+            baselinePanels.set(baselinePanels.get() + currentIds)
+            initializedScreens.set(initializedScreens.get() + screenKey)
+            return
+        }
+
+        val newIds = currentIds - baselinePanels.get()
+        if (newIds.isNotEmpty()) {
+            pendingPanels.set(pendingPanels.get() + newIds)
+            baselinePanels.set(baselinePanels.get() + newIds)
+        }
+    }
+}
+// KMK <--

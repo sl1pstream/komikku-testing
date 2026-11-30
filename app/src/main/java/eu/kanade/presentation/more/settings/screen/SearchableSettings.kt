@@ -27,6 +27,9 @@ interface SearchableSettings : Screen {
         val handleBack = LocalBackPress.current
         PreferenceScaffold(
             titleRes = getTitleRes(),
+            // KMK -->
+            screenKey = this::class.qualifiedName.orEmpty(),
+            // KMK <--
             onBackPressed = if (handleBack != null) handleBack::invoke else null,
             actions = { AppBarAction() },
             itemsProvider = { getPreferences() },
