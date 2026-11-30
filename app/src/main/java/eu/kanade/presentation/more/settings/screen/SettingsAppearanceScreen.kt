@@ -14,6 +14,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.materialkolor.PaletteStyle
 import eu.kanade.core.preference.asState
+import eu.kanade.domain.share.service.ShareCardPreferences // KMK --> // KMK <--
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.domain.ui.model.TabletUiMode
@@ -53,6 +54,7 @@ object SettingsAppearanceScreen : SearchableSettings {
             getThemeGroup(uiPreferences = uiPreferences),
             // KMK -->
             getMangaInfoThemeGroup(uiPreferences = uiPreferences),
+            getShareCardGroup(),
             // KMK <--
             getDisplayGroup(uiPreferences = uiPreferences),
             // SY -->
@@ -208,6 +210,36 @@ object SettingsAppearanceScreen : SearchableSettings {
                     preference = uiPreferences.topAlignCover,
                     title = stringResource(KMR.strings.pref_top_align_cover),
                     subtitle = stringResource(KMR.strings.pref_top_align_cover_summary),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getShareCardGroup(): Preference.PreferenceGroup {
+        val shareCardPreferences = remember { Injekt.get<ShareCardPreferences>() }
+        return Preference.PreferenceGroup(
+            title = stringResource(KMR.strings.pref_category_share_card),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = shareCardPreferences.showScore(),
+                    title = stringResource(KMR.strings.pref_share_card_score),
+                    subtitle = stringResource(KMR.strings.pref_share_card_score_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = shareCardPreferences.showProgress(),
+                    title = stringResource(KMR.strings.pref_share_card_progress),
+                    subtitle = stringResource(KMR.strings.pref_share_card_progress_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = shareCardPreferences.showAuthors(),
+                    title = stringResource(KMR.strings.pref_share_card_authors),
+                    subtitle = stringResource(KMR.strings.pref_share_card_authors_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = shareCardPreferences.showStatus(),
+                    title = stringResource(KMR.strings.pref_share_card_status),
+                    subtitle = stringResource(KMR.strings.pref_share_card_status_summary),
                 ),
             ),
         )
