@@ -15,8 +15,6 @@ class SettingsBadgePreferences(
         private val APPEARANCE_SCREEN = "eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen"
         private val READER_SCREEN = "eu.kanade.presentation.more.settings.screen.SettingsReaderScreen"
 
-        private val NEW_FEATURE_PARENTS = setOf(APPEARANCE_SCREEN, READER_SCREEN)
-
         private val NEW_CHILD_IDS = setOf(
             "$APPEARANCE_SCREEN|New feature badges",
             "$APPEARANCE_SCREEN|item:Show new badges",
@@ -32,14 +30,11 @@ class SettingsBadgePreferences(
     private val baselinePanels = preferenceStore.getStringSet("settings_badge_baseline", emptySet())
     private val initializedScreens = preferenceStore.getStringSet("settings_badge_screens", emptySet())
     private val pendingPanels = preferenceStore.getStringSet("settings_badge_pending", emptySet())
-    private val pendingParents = preferenceStore.getStringSet("settings_badge_pending_parents", emptySet())
     private val seenPanels = preferenceStore.getStringSet("settings_badge_seen", emptySet())
     private val baselineLocale = preferenceStore.getString("settings_badge_locale", "")
     private val schemaVersion = preferenceStore.getInt("settings_badge_schema", 0)
 
     fun pendingPanels() = pendingPanels
-
-    fun pendingParents() = pendingParents
 
     fun isNew(id: String): Boolean = id in pendingPanels.get() && id !in seenPanels.get()
 
@@ -49,18 +44,12 @@ class SettingsBadgePreferences(
         return pendingPanels.get().any { it.startsWith(prefix) && isNew(it) }
     }
 
-    /** Parent badge is seeded on upgrade and survives until its children are all seen. */
-    fun hasAggregatedBadge(screenKey: String): Boolean =
-        screenKey in pendingParents.get() || hasUnseenChildren(screenKey)
+    /** Parent badge is derived purely from unseen children in that screen. */
+    fun hasAggregatedBadge(screenKey: String): Boolean = hasUnseenChildren(screenKey)
 
     fun markSeen(id: String) {
         seenPanels.set(seenPanels.get() + id)
         pendingPanels.set(pendingPanels.get() - id)
-
-        val screenKey = id.substringBefore("|")
-        if (screenKey != id && screenKey !in pendingPanels.get().filter { it.startsWith("$screenKey|") }) {
-            pendingParents.set(pendingParents.get() - screenKey)
-        }
     }
 
     /**
@@ -74,7 +63,6 @@ class SettingsBadgePreferences(
             baselinePanels.set(emptySet())
             initializedScreens.set(emptySet())
             pendingPanels.set(if (upgrading) NEW_CHILD_IDS else emptySet())
-            pendingParents.set(if (upgrading) NEW_FEATURE_PARENTS else emptySet())
             schemaVersion.set(SCHEMA_VERSION)
         }
 
