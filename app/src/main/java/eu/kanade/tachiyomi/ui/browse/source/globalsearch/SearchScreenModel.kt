@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore // KMK --> // KMK <--
+import kotlinx.coroutines.sync.withPermit // KMK --> // KMK <--
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout // KMK --> // KMK <--
 import mihon.domain.manga.model.toDomainManga
@@ -56,7 +58,11 @@ abstract class SearchScreenModel(
     private val preferences: SourcePreferences = Injekt.get(),
 ) : StateScreenModel<SearchScreenModel.State>(initialState) {
 
-    private val coroutineDispatcher = Dispatchers.IO.limitedParallelism(5)
+    // KMK -->
+    // A semaphore limits concurrent requests without capping IO threads: a source blocked in a
+    // Cloudflare WebView cannot starve the whole dispatcher.
+    private val requestSemaphore = Semaphore(5)
+    // KMK <--
     private var searchJob: Job? = null
 
     private val enabledLanguages = sourcePreferences.enabledLanguages().get()
@@ -199,9 +205,13 @@ abstract class SearchScreenModel(
                     try {
                         // KMK -->
                         val page = withTimeout(SEARCH_TIMEOUT) {
-                            withContext(coroutineDispatcher) {
-                                source.getSearchManga(1, query.sanitize(), source.getFilterList())
+                            // KMK -->
+                            requestSemaphore.withPermit {
+                                withContext(Dispatchers.IO) {
+                                    source.getSearchManga(1, query.sanitize(), source.getFilterList())
+                                }
                             }
+                            // KMK <--
                         }
                         // KMK <--
 
