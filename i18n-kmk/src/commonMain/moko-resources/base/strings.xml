@@ -38,6 +38,10 @@
     <string name="scale_type_20_9">20:9</string>
     <string name="scale_type_4_3">4:3</string>
     <string name="scale_type_3_2">3:2</string>
+    <!-- KMK -> -->
+    <string name="pref_dummy_browse_toggle">Dummy browse toggle</string>
+    <string name="pref_dummy_browse_toggle_summary">Does nothing yet.</string>
+    <!-- KMK <- -->
     <!-- Preferences -->
       <!-- Appearance section -->
     <string name="pref_custom_theme_style">Custom theme style</string>

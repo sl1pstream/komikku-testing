@@ -66,6 +66,13 @@ object SettingsBrowseScreen : SearchableSettings {
                         title = stringResource(KMR.strings.pref_source_related_mangas),
                         subtitle = stringResource(KMR.strings.pref_source_related_mangas_summary),
                     ),
+                    // KMK -->
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = sourcePreferences.dummyBrowseToggle(),
+                        title = stringResource(KMR.strings.pref_dummy_browse_toggle),
+                        subtitle = stringResource(KMR.strings.pref_dummy_browse_toggle_summary),
+                    ),
+                    // KMK <--
                     Preference.PreferenceItem.SwitchPreference(
                         preference = uiPreferences.expandRelatedMangas(),
                         title = stringResource(KMR.strings.pref_expand_related_mangas),
