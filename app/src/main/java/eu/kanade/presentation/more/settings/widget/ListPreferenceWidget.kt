@@ -32,6 +32,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 fun <T> ListPreferenceWidget(
     // KMK -->
     widget: @Composable (() -> Unit)? = null,
+    titleBadge: @Composable (() -> Unit)? = null,
     // KMK <--
     value: T,
     title: String,
@@ -51,6 +52,7 @@ fun <T> ListPreferenceWidget(
         icon = icon,
         // KMK -->
         widget = widget,
+        titleBadge = titleBadge,
         // KMK <--
         onPreferenceClick = { isDialogShown = true },
     )

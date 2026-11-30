@@ -32,6 +32,9 @@ fun TextPreferenceWidget(
     // KMK <--
     iconTint: Color = MaterialTheme.colorScheme.primary,
     widget: @Composable (() -> Unit)? = null,
+    // KMK -->
+    titleBadge: @Composable (() -> Unit)? = null,
+    // KMK <--
     onPreferenceClick: (() -> Unit)? = null,
 ) {
     BasePreferenceWidget(
@@ -83,6 +86,9 @@ fun TextPreferenceWidget(
         },
         onClick = onPreferenceClick,
         widget = widget,
+        // KMK -->
+        titleBadge = titleBadge,
+        // KMK <--
     )
 }
 

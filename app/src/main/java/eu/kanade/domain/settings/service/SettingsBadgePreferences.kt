@@ -10,7 +10,13 @@ class SettingsBadgePreferences(
         const val STYLE_DOT = 0
         const val STYLE_PILL = 1
 
-        private const val SCHEMA_VERSION = 2
+        private const val SCHEMA_VERSION = 3
+
+        private val NEW_FEATURE_PARENTS = setOf(
+            "eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen",
+            "eu.kanade.presentation.more.settings.screen.SettingsBrowseScreen",
+            "eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen",
+        )
     }
 
     fun badgesEnabled() = preferenceStore.getBoolean("settings_badge_enabled", true)
@@ -20,11 +26,14 @@ class SettingsBadgePreferences(
     private val baselinePanels = preferenceStore.getStringSet("settings_badge_baseline", emptySet())
     private val initializedScreens = preferenceStore.getStringSet("settings_badge_screens", emptySet())
     private val pendingPanels = preferenceStore.getStringSet("settings_badge_pending", emptySet())
+    private val pendingParents = preferenceStore.getStringSet("settings_badge_pending_parents", emptySet())
     private val seenPanels = preferenceStore.getStringSet("settings_badge_seen", emptySet())
     private val baselineLocale = preferenceStore.getString("settings_badge_locale", "")
     private val schemaVersion = preferenceStore.getInt("settings_badge_schema", 0)
 
     fun pendingPanels() = pendingPanels
+
+    fun pendingParents() = pendingParents
 
     fun isNew(id: String): Boolean = id in pendingPanels.get() && id !in seenPanels.get()
 
@@ -32,6 +41,16 @@ class SettingsBadgePreferences(
     fun hasUnseenChildren(screenKey: String): Boolean {
         val prefix = "$screenKey|"
         return pendingPanels.get().any { it.startsWith(prefix) && isNew(it) }
+    }
+
+    /** Parent badge is seeded on upgrade and survives until its children are all seen. */
+    fun hasAggregatedBadge(screenKey: String): Boolean =
+        screenKey in pendingParents.get() || hasUnseenChildren(screenKey)
+
+    fun clearParentBadgeIfEmpty(screenKey: String) {
+        if (!hasUnseenChildren(screenKey)) {
+            pendingParents.set(pendingParents.get() - screenKey)
+        }
     }
 
     fun markSeen(id: String) {
@@ -46,9 +65,11 @@ class SettingsBadgePreferences(
      */
     fun reconcile(screenKey: String, currentIds: Set<String>, locale: String) {
         if (schemaVersion.get() != SCHEMA_VERSION) {
+            val upgrading = schemaVersion.get() != 0
             baselinePanels.set(emptySet())
             initializedScreens.set(emptySet())
             pendingPanels.set(emptySet())
+            pendingParents.set(if (upgrading) NEW_FEATURE_PARENTS else emptySet())
             schemaVersion.set(SCHEMA_VERSION)
         }
 
