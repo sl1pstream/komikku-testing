@@ -26,7 +26,7 @@ fun NewBadge(
     if (style == SettingsBadgePreferences.STYLE_PILL) {
         Box(
             modifier = modifier
-                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.75f), CircleShape)
                 .padding(horizontal = 8.dp, vertical = 2.dp),
         ) {
             Text(

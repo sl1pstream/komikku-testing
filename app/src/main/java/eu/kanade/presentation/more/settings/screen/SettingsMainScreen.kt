@@ -182,7 +182,8 @@ object SettingsMainScreen : Screen() {
                                 // KMK -->
                                 widget = {
                                     val id = item.screen::class.qualifiedName.orEmpty()
-                                    if (badgesEnabled && id in pendingPanels && badgePreferences.isNew(id)) {
+                                    val ownBadge = id in pendingPanels && badgePreferences.isNew(id)
+                                    if (badgesEnabled && (ownBadge || badgePreferences.hasUnseenChildren(id))) {
                                         NewBadge(
                                             style = badgeStyle,
                                             modifier = Modifier.padding(end = 16.dp),
@@ -192,7 +193,11 @@ object SettingsMainScreen : Screen() {
                                 // KMK <--
                                 onPreferenceClick = {
                                     // KMK -->
-                                    badgePreferences.markSeen(item.screen::class.qualifiedName.orEmpty())
+                                    val id = item.screen::class.qualifiedName.orEmpty()
+                                    if (id in pendingPanels && badgePreferences.isNew(id)) {
+                                        badgePreferences.markSeen(id)
+                                    }
+                                    // A badge inherited from child panels is not clickable away.
                                     // KMK <--
                                     navigator.navigate(item.screen, twoPane)
                                 },
