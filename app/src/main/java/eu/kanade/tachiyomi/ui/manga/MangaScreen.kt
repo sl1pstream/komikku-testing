@@ -45,6 +45,7 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.core.util.ifSourcesLoaded
 import eu.kanade.domain.manga.model.hasCustomCover
 import eu.kanade.domain.manga.model.toSManga
+import eu.kanade.domain.share.service.ShareCardPreferences // KMK --> // KMK <--
 import eu.kanade.presentation.browse.components.BulkFavoriteDialogs
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.components.NavigatorAdaptiveSheet
@@ -366,7 +367,8 @@ class MangaScreen(
             // KMK -->
             onShareCardClicked = {
                 scope.launchIO {
-                    val score = screenModel.getTopTrackerScore()
+                    val showScore = Injekt.get<ShareCardPreferences>().showScore().get()
+                    val score = if (showScore) screenModel.getTopTrackerScore() else null
                     runCatching { shareMangaCard(context, successState, score) }
                         .onFailure {
                             xLogE("Failed to share manga card", it)
@@ -378,7 +380,8 @@ class MangaScreen(
             },
             onDownloadCardClicked = {
                 scope.launchIO {
-                    val score = screenModel.getTopTrackerScore()
+                    val showScore = Injekt.get<ShareCardPreferences>().showScore().get()
+                    val score = if (showScore) screenModel.getTopTrackerScore() else null
                     runCatching { downloadMangaCard(context, successState, score) }
                         .onFailure {
                             xLogE("Failed to save manga card", it)
@@ -746,6 +749,7 @@ class MangaScreen(
         score: Double?,
     ): Bitmap {
         val manga = state.manga
+        val shareCardPreferences = Injekt.get<ShareCardPreferences>()
         val statusRes = when (manga.status) {
             SManga.COMPLETED.toLong() -> MR.strings.completed
             SManga.LICENSED.toLong() -> MR.strings.licensed
@@ -768,6 +772,9 @@ class MangaScreen(
                 chaptersRead = state.chapters.count { it.chapter.read },
                 chaptersTotal = state.chapters.size,
                 score = score,
+                showProgress = shareCardPreferences.showProgress().get(),
+                showAuthors = shareCardPreferences.showAuthors().get(),
+                showStatus = shareCardPreferences.showStatus().get(),
                 accentColor = state.seedColor?.toArgb() ?: 0,
             ),
         )

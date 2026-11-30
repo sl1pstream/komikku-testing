@@ -55,6 +55,9 @@ object ShareCard {
         val chaptersRead: Int,
         val chaptersTotal: Int,
         val score: Double?,
+        val showProgress: Boolean,
+        val showAuthors: Boolean,
+        val showStatus: Boolean,
         val accentColor: Int,
     )
 
@@ -162,23 +165,18 @@ object ShareCard {
         val textWidth = WIDTH - 48f - textX - 48f
         var y = 196f
 
-        val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = withAlpha(accent, 255)
-            textSize = 30f
-            isFakeBoldText = true
-        }
-        y += drawText(canvas, "KOMIKKU", brandPaint, textX, y, textWidth, 1) + 28f
-
         val titlePaint = titlePaintFor(data.title, textWidth)
-        y += drawText(canvas, data.title, titlePaint, textX, y, textWidth, 3) + 24f
+        y += drawText(canvas, data.title, titlePaint, textX, y, textWidth, 3) + 18f
 
-        val author = data.author?.takeIf { it.isNotBlank() && it != data.title }
-        if (author != null) {
-            val authorPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFB8C3CE.toInt()
-                textSize = 34f
+        if (data.showAuthors) {
+            val author = data.author?.takeIf { it.isNotBlank() && it != data.title }
+            if (author != null) {
+                val authorPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFB8C3CE.toInt()
+                    textSize = 34f
+                }
+                y += drawText(canvas, author, authorPaint, textX, y, textWidth, 2) + 16f
             }
-            y += drawText(canvas, author, authorPaint, textX, y, textWidth, 2) + 24f
         }
 
         val source = data.source?.takeIf { it.isNotBlank() }
@@ -196,7 +194,7 @@ object ShareCard {
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(accent, 35) },
             )
             canvas.drawText(source, textX + 22f, y + 39f, chipPaint)
-            y += 92f
+            y += 80f
         }
 
         val mutedPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -204,45 +202,41 @@ object ShareCard {
             textSize = 32f
         }
 
-        data.status?.let {
-            y += drawText(canvas, it, mutedPaint, textX, y, textWidth, 1) + 36f
-        }
-
-        data.description?.trim()?.takeIf { it.isNotEmpty() }?.let { description ->
-            val descriptionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFA8B4C0.toInt()
-                textSize = 30f
+        if (data.showStatus) {
+            data.status?.let {
+                y += drawText(canvas, it, mutedPaint, textX, y, textWidth, 1) + 20f
             }
-            drawText(canvas, description, descriptionPaint, 96f, 812f, WIDTH - 192f, 3)
         }
 
-        val progressY = 984f
-        canvas.drawText(
-            context.stringResource(KMR.strings.share_card_progress, data.chaptersRead, data.chaptersTotal),
-            textX,
-            progressY,
-            mutedPaint,
-        )
-
-        val barTop = progressY + 28f
-        canvas.drawRoundRect(
-            RectF(textX, barTop, textX + textWidth, barTop + 16f),
-            8f,
-            8f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF333D48.toInt() },
-        )
-        val fraction = if (data.chaptersTotal > 0) {
-            (data.chaptersRead.toFloat() / data.chaptersTotal).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-        if (fraction > 0f) {
-            canvas.drawRoundRect(
-                RectF(textX, barTop, textX + (textWidth * fraction).coerceAtLeast(16f), barTop + 16f),
-                8f,
-                8f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent },
+        if (data.showProgress) {
+            val progressY = 716f
+            canvas.drawText(
+                context.stringResource(KMR.strings.share_card_progress, data.chaptersRead, data.chaptersTotal),
+                textX,
+                progressY,
+                mutedPaint,
             )
+
+            val barTop = progressY + 28f
+            canvas.drawRoundRect(
+                RectF(textX, barTop, textX + textWidth, barTop + 16f),
+                8f,
+                8f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF333D48.toInt() },
+            )
+            val fraction = if (data.chaptersTotal > 0) {
+                (data.chaptersRead.toFloat() / data.chaptersTotal).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            if (fraction > 0f) {
+                canvas.drawRoundRect(
+                    RectF(textX, barTop, textX + (textWidth * fraction).coerceAtLeast(16f), barTop + 16f),
+                    8f,
+                    8f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent },
+                )
+            }
         }
 
         data.score?.takeIf { it > 0 }?.let { score ->
@@ -255,7 +249,15 @@ object ShareCard {
                 KMR.strings.share_card_score,
                 if (score % 1.0 == 0.0) score.toInt().toString() else "%.1f".format(score),
             )
-            canvas.drawText(formatted, textX, barTop + 92f, scorePaint)
+            canvas.drawText(formatted, textX, 806f, scorePaint)
+        }
+
+        data.description?.trim()?.takeIf { it.isNotEmpty() }?.let { description ->
+            val descriptionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFA8B4C0.toInt()
+                textSize = 30f
+            }
+            drawText(canvas, description, descriptionPaint, 96f, 828f, WIDTH - 192f, 5)
         }
 
         val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
