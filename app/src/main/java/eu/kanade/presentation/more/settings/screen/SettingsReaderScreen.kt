@@ -71,13 +71,6 @@ object SettingsReaderScreen : SearchableSettings {
             ),
             // KMK -->
             Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.dummyReaderToggle(),
-                title = stringResource(KMR.strings.pref_dummy_reader_toggle),
-                subtitle = stringResource(KMR.strings.pref_dummy_reader_toggle_summary),
-            ),
-            // KMK <--
-            // KMK -->
-            Preference.PreferenceItem.SwitchPreference(
                 preference = readerPref.smallerTapZone(),
                 title = stringResource(KMR.strings.pref_viewer_nav_smaller_tap_zone),
             ),

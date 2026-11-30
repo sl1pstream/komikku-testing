@@ -48,8 +48,6 @@ class ReaderPreferences(
         ReadingMode.RIGHT_TO_LEFT.flagValue,
     )
 
-    fun dummyReaderToggle() = preferenceStore.getBoolean("pref_dummy_reader_toggle", false)
-
     fun defaultOrientationType() = preferenceStore.getInt(
         "pref_default_orientation_type_key",
         ReaderOrientation.FREE.flagValue,
