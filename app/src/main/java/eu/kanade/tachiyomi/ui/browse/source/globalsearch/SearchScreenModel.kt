@@ -13,8 +13,10 @@ import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.CancellationException // KMK --> // KMK <--
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException // KMK --> // KMK <--
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.collectLatest
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout // KMK --> // KMK <--
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.util.QuerySanitizer.sanitize
@@ -33,6 +36,12 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import kotlin.time.Duration.Companion.seconds // KMK --> // KMK <--
+
+// KMK -->
+/** Per-source budget; below the shared OkHttp call timeout. */
+private val SEARCH_TIMEOUT = 30.seconds
+// KMK <--
 
 abstract class SearchScreenModel(
     initialState: State = State(),
@@ -185,9 +194,13 @@ abstract class SearchScreenModel(
                     }
 
                     try {
-                        val page = withContext(coroutineDispatcher) {
-                            source.getSearchManga(1, query.sanitize(), source.getFilterList())
+                        // KMK -->
+                        val page = withTimeout(SEARCH_TIMEOUT) {
+                            withContext(coroutineDispatcher) {
+                                source.getSearchManga(1, query.sanitize(), source.getFilterList())
+                            }
                         }
+                        // KMK <--
 
                         val titles = page.mangas
                             .map { it.toDomainManga(source.id) }
@@ -197,6 +210,16 @@ abstract class SearchScreenModel(
                         if (isActive) {
                             updateItem(source, SearchItemResult.Success(titles))
                         }
+                    } catch (e: TimeoutCancellationException) {
+                        // KMK -->
+                        if (isActive) {
+                            updateItem(source, SearchItemResult.Error(e))
+                        }
+                        // KMK <--
+                    } catch (e: CancellationException) {
+                        // KMK -->
+                        throw e
+                        // KMK <--
                     } catch (e: Exception) {
                         if (isActive) {
                             updateItem(source, SearchItemResult.Error(e))
