@@ -10,16 +10,18 @@ class SettingsBadgePreferences(
         const val STYLE_DOT = 0
         const val STYLE_PILL = 1
 
-        private const val SCHEMA_VERSION = 4
+        private const val SCHEMA_VERSION = 5
 
         private val APPEARANCE_SCREEN = "eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen"
+        private val READER_SCREEN = "eu.kanade.presentation.more.settings.screen.SettingsReaderScreen"
 
-        private val NEW_FEATURE_PARENTS = setOf(APPEARANCE_SCREEN)
+        private val NEW_FEATURE_PARENTS = setOf(APPEARANCE_SCREEN, READER_SCREEN)
 
         private val NEW_CHILD_IDS = setOf(
             "$APPEARANCE_SCREEN|New feature badges",
             "$APPEARANCE_SCREEN|item:Show new badges",
             "$APPEARANCE_SCREEN|item:Badge style",
+            "$READER_SCREEN|item:Dummy reader toggle",
         )
     }
 
