@@ -41,6 +41,9 @@ import kotlin.time.Duration.Companion.seconds // KMK --> // KMK <--
 // KMK -->
 /** Per-source budget; below the shared OkHttp call timeout. */
 private val SEARCH_TIMEOUT = 30.seconds
+
+/** Bound the amount of manga metadata and covers retained from one source. */
+private const val MAX_RESULTS_PER_SOURCE = 100
 // KMK <--
 
 abstract class SearchScreenModel(
@@ -202,9 +205,16 @@ abstract class SearchScreenModel(
                         }
                         // KMK <--
 
+                        // KMK -->
+                        if (!isActive) return@async
+                        // KMK <--
+
                         val titles = page.mangas
                             .map { it.toDomainManga(source.id) }
                             .distinctBy { it.url }
+                            // KMK -->
+                            .take(MAX_RESULTS_PER_SOURCE)
+                            // KMK <--
                             .let { networkToLocalManga(it) }
 
                         if (isActive) {
@@ -230,6 +240,14 @@ abstract class SearchScreenModel(
                 .awaitAll()
         }
     }
+
+    // KMK -->
+    override fun onDispose() {
+        searchJob?.cancel()
+        searchJob = null
+        super.onDispose()
+    }
+    // KMK <--
 
     private fun updateItems(items: Map<Source, SearchItemResult>) {
         mutableState.update {
