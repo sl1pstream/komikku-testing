@@ -265,16 +265,11 @@ object ShareCard {
         }
 
         data.score?.takeIf { it > 0 }?.let { score ->
-            val scorePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = titleColor
-                textSize = 40f
-                isFakeBoldText = true
-            }
             val formatted = context.stringResource(
                 KMR.strings.share_card_score,
                 if (score % 1.0 == 0.0) score.toInt().toString() else "%.1f".format(score),
             )
-            canvas.drawText(formatted, textX, 806f, scorePaint)
+            canvas.drawText(formatted, textX, 806f, mutedPaint)
         }
 
         data.description?.trim()?.takeIf { it.isNotEmpty() }?.let { description ->
