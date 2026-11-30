@@ -9,6 +9,8 @@ class SettingsBadgePreferences(
     companion object {
         const val STYLE_DOT = 0
         const val STYLE_PILL = 1
+
+        private const val SCHEMA_VERSION = 2
     }
 
     fun badgesEnabled() = preferenceStore.getBoolean("settings_badge_enabled", true)
@@ -20,6 +22,7 @@ class SettingsBadgePreferences(
     private val pendingPanels = preferenceStore.getStringSet("settings_badge_pending", emptySet())
     private val seenPanels = preferenceStore.getStringSet("settings_badge_seen", emptySet())
     private val baselineLocale = preferenceStore.getString("settings_badge_locale", "")
+    private val schemaVersion = preferenceStore.getInt("settings_badge_schema", 0)
 
     fun pendingPanels() = pendingPanels
 
@@ -36,6 +39,13 @@ class SettingsBadgePreferences(
      * later observations add newly appeared IDs to the pending set.
      */
     fun reconcile(screenKey: String, currentIds: Set<String>, locale: String) {
+        if (schemaVersion.get() != SCHEMA_VERSION) {
+            baselinePanels.set(emptySet())
+            initializedScreens.set(emptySet())
+            pendingPanels.set(emptySet())
+            schemaVersion.set(SCHEMA_VERSION)
+        }
+
         if (baselineLocale.get() != locale) {
             baselinePanels.set(emptySet())
             initializedScreens.set(emptySet())
