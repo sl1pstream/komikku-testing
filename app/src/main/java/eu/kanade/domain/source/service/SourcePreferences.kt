@@ -145,8 +145,6 @@ class SourcePreferences(
     // KMK -->
     fun relatedMangas() = preferenceStore.getBoolean("related_mangas", true)
 
-    fun dummyBrowseToggle() = preferenceStore.getBoolean("pref_dummy_browse_toggle", false)
-
     companion object {
         const val PINNED_SOURCES_PREF_KEY = "pinned_catalogues"
     }

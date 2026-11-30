@@ -13,18 +13,13 @@ class SettingsBadgePreferences(
         private const val SCHEMA_VERSION = 4
 
         private val APPEARANCE_SCREEN = "eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen"
-        private val BROWSE_SCREEN = "eu.kanade.presentation.more.settings.screen.SettingsBrowseScreen"
-        private val TRACKING_SCREEN = "eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen"
 
-        private val NEW_FEATURE_PARENTS = setOf(APPEARANCE_SCREEN, BROWSE_SCREEN, TRACKING_SCREEN)
+        private val NEW_FEATURE_PARENTS = setOf(APPEARANCE_SCREEN)
 
         private val NEW_CHILD_IDS = setOf(
             "$APPEARANCE_SCREEN|New feature badges",
             "$APPEARANCE_SCREEN|item:Show new badges",
             "$APPEARANCE_SCREEN|item:Badge style",
-            "$BROWSE_SCREEN|item:Dummy browse toggle",
-            "$TRACKING_SCREEN|Tracker order",
-            "$TRACKING_SCREEN|item:Dummy tracker order feature",
         )
     }
 
