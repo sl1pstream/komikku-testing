@@ -1,12 +1,14 @@
 package eu.kanade.presentation.more.settings.widget
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Preview
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -24,6 +26,9 @@ fun SwitchPreferenceWidget(
     // KMK <--
     checked: Boolean = false,
     onCheckedChanged: (Boolean) -> Unit,
+    // KMK -->
+    widget: @Composable (() -> Unit)? = null,
+    // KMK <--
 ) {
     TextPreferenceWidget(
         modifier = modifier,
@@ -31,11 +36,16 @@ fun SwitchPreferenceWidget(
         subtitle = subtitle,
         icon = icon,
         widget = {
-            Switch(
-                checked = checked,
-                onCheckedChange = null,
-                modifier = Modifier.padding(start = TrailingWidgetBuffer),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(
+                    checked = checked,
+                    onCheckedChange = null,
+                    modifier = Modifier.padding(start = TrailingWidgetBuffer),
+                )
+                // KMK -->
+                widget?.invoke()
+                // KMK <--
+            }
         },
         onPreferenceClick = { onCheckedChanged(!checked) },
     )

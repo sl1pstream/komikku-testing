@@ -49,9 +49,17 @@ fun PreferenceScreen(
             .map { "$screenKey|${it.title}" }
             .toSet()
     }
+    val itemIds = remember(items, screenKey) {
+        items.flatMap {
+            if (it is Preference.PreferenceGroup) it.preferenceItems else listOf(it)
+        }
+            .filter(::isBadgeableItem)
+            .map { "$screenKey|item:${it.title}" }
+            .toSet()
+    }
     val locale = remember { Locale.getDefault().toLanguageTag() }
-    LaunchedEffect(groupIds, locale, screenKey) {
-        badgePreferences.reconcile(screenKey, groupIds, locale)
+    LaunchedEffect(groupIds, itemIds, locale, screenKey) {
+        badgePreferences.reconcile(screenKey, groupIds + itemIds, locale)
     }
     // KMK <--
     val highlightKey = SearchableSettings.highlightKey
@@ -95,6 +103,12 @@ fun PreferenceScreen(
                         PreferenceItem(
                             item = item,
                             highlightKey = highlightKey,
+                            // KMK -->
+                            new = badgesEnabled && "$screenKey|item:${item.title}" in pendingPanels &&
+                                badgePreferences.isNew("$screenKey|item:${item.title}"),
+                            badgeStyle = badgeStyle,
+                            onInteract = { badgePreferences.markSeen("$screenKey|item:${item.title}") },
+                            // KMK <--
                         )
                     }
                     item {
@@ -109,12 +123,30 @@ fun PreferenceScreen(
                     PreferenceItem(
                         item = preference,
                         highlightKey = highlightKey,
+                        // KMK -->
+                        new = badgesEnabled && "$screenKey|item:${preference.title}" in pendingPanels &&
+                            badgePreferences.isNew("$screenKey|item:${preference.title}"),
+                        badgeStyle = badgeStyle,
+                        onInteract = { badgePreferences.markSeen("$screenKey|item:${preference.title}") },
+                        // KMK <--
                     )
                 }
             }
         }
     }
 }
+
+// KMK -->
+private fun isBadgeableItem(item: Preference): Boolean = when (item) {
+    is Preference.PreferenceItem.TextPreference,
+    is Preference.PreferenceItem.ListPreference<*>,
+    is Preference.PreferenceItem.BasicListPreference,
+    is Preference.PreferenceItem.SwitchPreference,
+    is Preference.PreferenceItem.EditTextPreference,
+    -> true
+    else -> false
+}
+// KMK <--
 
 private fun List<Preference>.findHighlightedIndex(highlightKey: String): Int {
     return flatMap {
