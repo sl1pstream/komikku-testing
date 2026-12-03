@@ -22,7 +22,7 @@ single installable APK, so they can be tested together before any of them is mer
 | Trackers | Comick, MangaBaka and Local registered; user-configurable tracker order included |
 | Share cards | Rich image share cards included, with Settings > Appearance > Share card options |
 | Keep-alive | Opt-in battery-optimization keep-alive foreground service included in Settings > Advanced |
-| Build | Compiles; `releaseTest` APKs not rebuilt since this rebase |
+| Build | `releaseTest` APKs built and signed from this branch |
 
 Commit hashes and the table above describe the state at the time of writing; regenerate the
 branch and update this section if it drifts.
