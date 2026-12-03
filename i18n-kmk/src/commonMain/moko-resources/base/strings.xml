@@ -262,8 +262,6 @@
     <string name="share_card_score">★ %1$s/10</string>
     <string name="share_card_footer">Shared with Komikku</string>
     <string name="share_card_error">Could not create the share card</string>
-    <!-- KMK <- -->
-    <!-- KMK -> -->
     <string name="pref_category_share_card">Share card</string>
     <string name="pref_share_card_color_source">Card color</string>
     <string name="pref_share_card_color_app">App accent</string>
@@ -283,5 +281,6 @@
     <string name="pref_share_card_status_summary">Show the manga status on the card</string>
     <string name="pref_share_card_source">Source</string>
     <string name="pref_share_card_source_summary">Show the source badge at the top of the card</string>
+    <string name="tracker_status_considering">Considering</string>
     <!-- KMK <- -->
 </resources>
