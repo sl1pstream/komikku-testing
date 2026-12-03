@@ -26,6 +26,7 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
                 when (uri.host) {
                     // KMK -->
                     "mangabaka-auth" -> handleMangaBaka(data["code"], data["state"])
+                    "comick-auth" -> handleComick(data["code"], data["state"])
                     // KMK <--
                     "anilist-auth" -> handleAniList(data["access_token"])
                     "bangumi-auth" -> handleBangumi(data["code"])
@@ -46,6 +47,17 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
             trackerManager.mangaBaka.loginWithOAuth(code, state)
         } catch (e: Exception) {
             toast(e.message)
+        }
+    }
+
+    private suspend fun handleComick(code: String?, state: String?) {
+        val tracker = trackerManager.comick
+        if (code != null && state != null && tracker.verifyOAuthState(state)) {
+            try {
+                tracker.loginWithOAuth(code, state)
+            } catch (e: Exception) {
+                toast(e.message)
+            }
         }
     }
     // KMK <--
