@@ -795,6 +795,7 @@ class MangaScreen(
                 showAuthors = shareCardPreferences.showAuthors().get(),
                 showStatus = shareCardPreferences.showStatus().get(),
                 showSource = shareCardPreferences.showSource().get(),
+                showFooter = shareCardPreferences.showFooter().get(),
                 accentColor = accentColor,
                 backgroundColor = backgroundColor,
                 textColor = textColor,
