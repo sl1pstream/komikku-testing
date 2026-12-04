@@ -61,6 +61,7 @@ object ShareCard {
         val showAuthors: Boolean,
         val showStatus: Boolean,
         val showSource: Boolean,
+        val showFooter: Boolean,
         val accentColor: Int,
         val backgroundColor: Int,
         val textColor: Int,
@@ -280,16 +281,18 @@ object ShareCard {
             drawText(canvas, description, descriptionPaint, 96f, 828f, WIDTH - 192f, 5)
         }
 
-        val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = mutedTextColor
-            textSize = 28f
+        if (data.showFooter) {
+            val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = mutedTextColor
+                textSize = 28f
+            }
+            canvas.drawText(
+                context.stringResource(KMR.strings.share_card_footer),
+                textX,
+                HEIGHT - 132f,
+                footerPaint,
+            )
         }
-        canvas.drawText(
-            context.stringResource(KMR.strings.share_card_footer),
-            textX,
-            HEIGHT - 132f,
-            footerPaint,
-        )
     }
 
     private fun drawCover(canvas: Canvas, cover: Bitmap?, title: String) {

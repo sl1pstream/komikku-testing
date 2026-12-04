@@ -28,5 +28,7 @@ class ShareCardPreferences(
     fun showStatus() = preferenceStore.getBoolean("pref_share_card_show_status", true)
 
     fun showSource() = preferenceStore.getBoolean("pref_share_card_show_source", true)
+
+    fun showFooter() = preferenceStore.getBoolean("pref_share_card_show_footer", true)
 }
 // KMK <--
