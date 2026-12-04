@@ -278,7 +278,7 @@ object ShareCard {
                 color = secondaryTextColor
                 textSize = 30f
             }
-            val maxLines = if (data.showFooter) 5 else 8
+            val maxLines = if (data.showFooter) 5 else 10
             drawText(canvas, description, descriptionPaint, 96f, 828f, WIDTH - 192f, maxLines)
         }
 
