@@ -260,7 +260,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         // KMK achievements -->
         scope.launch {
-            if (!Injekt.get<AchievementPreferences>().backfillDone().get()) {
+            if (!Injekt.get<AchievementPreferences>().backfillDone()) {
                 runCatching {
                     kotlinx.coroutines.withContext(Dispatchers.IO) {
                         Injekt.get<AchievementBackfill>().run()
