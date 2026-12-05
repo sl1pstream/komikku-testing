@@ -173,7 +173,9 @@ class AchievementManager(
     @Synchronized
     fun syncDownloads(count: Long) {
         if (!prefs.achievementsEnabled().get()) return
-        prefs.setCounter(COUNTER_DOWNLOADS, count)
+        // Never let the backfill lower a counter that live downloads have already advanced.
+        val effective = maxOf(count, prefs.counter(COUNTER_DOWNLOADS).get())
+        prefs.setCounter(COUNTER_DOWNLOADS, effective)
         val unlocked = mutableListOf<String>()
         evaluateCounter(COUNTER_DOWNLOADS, prefs.counter(COUNTER_DOWNLOADS).get(), unlocked)
         notifyIfNeeded(unlocked)

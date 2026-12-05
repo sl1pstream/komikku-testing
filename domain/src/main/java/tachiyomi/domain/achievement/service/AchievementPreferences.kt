@@ -15,7 +15,7 @@ class AchievementPreferences(
          * Version of the silent import whose results are currently baked into the progress
          * values. Bump it whenever the backfill logic changes so existing installs re-run it.
          */
-        const val ACHIEVEMENT_BACKFILL_VERSION = 2L
+        const val ACHIEVEMENT_BACKFILL_VERSION = 3L
     }
 
     fun achievementsEnabled() = preferenceStore.getBoolean("pref_achievements_enabled", true)
