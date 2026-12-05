@@ -10,6 +10,12 @@ class AchievementPreferences(
     private companion object {
         const val MAX_UNLOCKED = 300
         const val MAX_COUNTER = 10_000_000L
+
+        /**
+         * Version of the silent import whose results are currently baked into the progress
+         * values. Bump it whenever the backfill logic changes so existing installs re-run it.
+         */
+        const val ACHIEVEMENT_BACKFILL_VERSION = 2L
     }
 
     fun achievementsEnabled() = preferenceStore.getBoolean("pref_achievements_enabled", true)
@@ -30,7 +36,33 @@ class AchievementPreferences(
     fun weekendReadKey() = preferenceStore.getLong("pref_achievement_weekend_key", 0L)
     fun weekendReadCount() = preferenceStore.getLong("pref_achievement_weekend_count", 0L)
 
-    fun backfillDone() = preferenceStore.getBoolean("pref_achievement_backfill_done", false)
+    fun backfillDone(): Boolean = backfillVersion() >= ACHIEVEMENT_BACKFILL_VERSION
+
+    /**
+     * Version of the silent import that has already run. Version 1 is the first run of the
+     * backfill, which shipped with the achievements feature; installs that already imported
+     * back then are treated as being on that version.
+     */
+    fun backfillVersion(): Long {
+        val version = preferenceStore.getLong("pref_achievement_backfill_version", 0L).get()
+        val effective = if (version == 0L && preferenceStore.getBoolean("pref_achievement_backfill_done", false).get()) {
+            1L
+        } else {
+            version
+        }
+        return effective
+    }
+
+    /**
+     * Marks the silent import as done up to [version]. Bumping [ACHIEVEMENT_BACKFILL_VERSION]
+     * makes installs that already imported run the backfill again, which is how the completion
+     * and download achievements learned new thresholds.
+     */
+    @Synchronized
+    fun markBackfillDone(version: Long = ACHIEVEMENT_BACKFILL_VERSION) {
+        if (backfillVersion() >= version) return
+        preferenceStore.getLong("pref_achievement_backfill_version", version).set(version)
+    }
 
     // Chapter goal.
     fun goalPeriod() = preferenceStore.getString("pref_achievement_goal_period", ChapterGoalPeriod.DAY.name)
