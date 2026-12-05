@@ -195,4 +195,8 @@ class ChapterRepositoryImpl(
         }
     }
     // SY <--
+
+    override suspend fun getReadCount(): Long {
+        return handler.awaitOne { chaptersQueries.getReadCount() }
+    }
 }

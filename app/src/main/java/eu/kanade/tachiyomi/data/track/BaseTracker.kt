@@ -17,6 +17,7 @@ import okhttp3.OkHttpClient
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.achievement.service.AchievementManager
 import tachiyomi.domain.track.interactor.InsertTrack
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -32,6 +33,7 @@ abstract class BaseTracker(
     val networkService: NetworkHelper by injectLazy()
     private val addTracks: AddTracks by injectLazy()
     private val insertTrack: InsertTrack by injectLazy()
+    private val achievementManager: AchievementManager by injectLazy()
 
     override val client: OkHttpClient
         get() = networkService.client
@@ -86,11 +88,15 @@ abstract class BaseTracker(
     }
 
     override suspend fun setRemoteStatus(track: Track, status: Long) {
+        val wasCompleted = track.status == getCompletionStatus()
         track.status = status
         if (track.status == getCompletionStatus() && track.total_chapters != 0L) {
             track.last_chapter_read = track.total_chapters.toDouble()
         }
         updateRemote(track)
+        if (!wasCompleted && track.status == getCompletionStatus()) {
+            achievementManager.onMangaCompleted(track.manga_id, track.total_chapters)
+        }
     }
 
     override suspend fun setRemoteLastChapterRead(track: Track, chapterNumber: Int): /* KMK --> */ Track /* KMK <-- */ {
@@ -115,6 +121,7 @@ abstract class BaseTracker(
     override suspend fun setRemoteScore(track: Track, scoreString: String) {
         track.score = indexToScore(getScoreList().indexOf(scoreString))
         updateRemote(track)
+        achievementManager.onTrackScored()
     }
 
     override suspend fun setRemoteStartDate(track: Track, epochMillis: Long) {
