@@ -216,6 +216,9 @@ object SettingsAchievementsScreen : SearchableSettings {
     private fun getGoalGroup(): Preference.PreferenceGroup {
         val tracker = remember { Injekt.get<ChapterGoalTracker>() }
         val prefs = remember { Injekt.get<AchievementPreferences>() }
+        LaunchedEffect(Unit) {
+            tracker.syncCurrentPeriod()
+        }
         val enabled by prefs.achievementsEnabled().collectAsState()
         val target by prefs.goalTarget().collectAsState()
         val progress by prefs.goalProgress().collectAsState()
