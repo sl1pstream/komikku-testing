@@ -3,8 +3,8 @@ package eu.kanade.presentation.more.settings.screen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,6 +33,7 @@ import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tachiyomi.domain.achievement.model.Achievement
@@ -305,21 +306,26 @@ object SettingsAchievementsScreen : SearchableSettings {
         }
         val canAnimate = animationsEnabled && animationsReady
 
+        val rows = remember(all) { all.chunked(2) }
+
         return Preference.PreferenceGroup(
             title = stringResource(KMR.strings.achievements_all_title),
-            preferenceItems = persistentListOf(
+            preferenceItems = rows.mapIndexed { index, pair ->
                 Preference.PreferenceItem.CustomPreference(
                     title = "",
                     content = {
-                        FlowRow(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            maxItemsInEachRow = 2,
+                                .padding(
+                                    start = 12.dp,
+                                    end = 12.dp,
+                                    top = if (index == 0) 8.dp else 4.dp,
+                                    bottom = if (index == rows.lastIndex) 8.dp else 4.dp,
+                                ),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            all.forEach { ach ->
+                            pair.forEach { ach ->
                                 val isUnlocked = ach.id in unlockedSet
                                 val progress = rememberTierProgress(canAnimate && isUnlocked, ach.tier)
                                 Box(modifier = Modifier.weight(1f)) {
@@ -331,10 +337,13 @@ object SettingsAchievementsScreen : SearchableSettings {
                                     )
                                 }
                             }
+                            if (pair.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     },
-                ),
-            ),
+                )
+            }.toImmutableList(),
         )
     }
 
