@@ -450,7 +450,10 @@ class Downloader(
             DiskUtil.createNoMediaFile(tmpDir, context)
 
             download.status = Download.State.DOWNLOADED
-            achievementManager.onChapterDownloaded()
+
+            // Count the finished download for the achievements without letting a failure here
+            // mark a successfully downloaded chapter as errored or silently drop the count.
+            runCatching { achievementManager.onChapterDownloaded() }
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
             // If the page list threw, it will resume here
