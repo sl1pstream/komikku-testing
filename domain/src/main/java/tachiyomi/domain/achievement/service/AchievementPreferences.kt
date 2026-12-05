@@ -71,6 +71,15 @@ class AchievementPreferences(
     fun goalPeriodKey() = preferenceStore.getString("pref_achievement_goal_period_key", "")
     fun goalNotifiedKey() = preferenceStore.getString("pref_achievement_goal_notified_key", "")
 
+    fun goalPeriodProgress(period: ChapterGoalPeriod) =
+        preferenceStore.getInt("pref_achievement_goal_progress_${period.name.lowercase()}", 0)
+
+    fun goalPeriodEpochKey(period: ChapterGoalPeriod) =
+        preferenceStore.getString("pref_achievement_goal_period_key_${period.name.lowercase()}", "")
+
+    fun goalPeriodNotifiedKey(period: ChapterGoalPeriod) =
+        preferenceStore.getString("pref_achievement_goal_notified_key_${period.name.lowercase()}", "")
+
     fun counter(name: String) = preferenceStore.getLong("pref_achievement_ctr_$name", 0)
     fun dailyCounter(name: String) = preferenceStore.getLong("pref_achievement_day_$name", 0)
     fun dailyCounterDay(name: String) = preferenceStore.getLong("pref_achievement_day_epoch_$name", 0)
@@ -249,6 +258,11 @@ class AchievementPreferences(
         goalProgress().set(0)
         goalPeriodKey().set("")
         goalNotifiedKey().set("")
+        ChapterGoalPeriod.entries.forEach { period ->
+            goalPeriodProgress(period).set(0)
+            goalPeriodEpochKey(period).set("")
+            goalPeriodNotifiedKey(period).set("")
+        }
     }
 
     @Volatile
