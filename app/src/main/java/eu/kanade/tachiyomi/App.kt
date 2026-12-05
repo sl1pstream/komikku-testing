@@ -44,6 +44,8 @@ import eu.kanade.domain.ui.model.setAppCompatDelegateThemeMode
 import eu.kanade.tachiyomi.core.security.PrivacyPreferences
 import eu.kanade.tachiyomi.crash.CrashActivity
 import eu.kanade.tachiyomi.crash.GlobalExceptionHandler
+import eu.kanade.tachiyomi.data.achievement.AchievementBackfill
+import eu.kanade.tachiyomi.data.achievement.FeatureAchievementHooks
 import eu.kanade.tachiyomi.data.coil.BufferedSourceFetcher
 import eu.kanade.tachiyomi.data.coil.MangaCoverFetcher
 import eu.kanade.tachiyomi.data.coil.MangaCoverKeyer
@@ -95,6 +97,7 @@ import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.achievement.service.AchievementPreferences
 import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.widget.WidgetManager
@@ -254,6 +257,21 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         // Updates widget update
         WidgetManager(Injekt.get(), Injekt.get()).apply { init(scope) }
+
+        // KMK achievements -->
+        scope.launch {
+            if (!Injekt.get<AchievementPreferences>().backfillDone().get()) {
+                runCatching {
+                    kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        Injekt.get<AchievementBackfill>().run()
+                    }
+                }.onFailure { logcat(LogPriority.ERROR, it) { "Achievement backfill failed" } }
+            }
+            // Install the live watchers only after the silent backfill, otherwise their first
+            // emissions would toast the same achievements the backfill is meant to import quietly.
+            Injekt.get<FeatureAchievementHooks>().install(this)
+        }
+        // <-- KMK achievements
 
         if (!WorkManager.isInitialized()) {
             WorkManager.initialize(this, Configuration.Builder().build())
