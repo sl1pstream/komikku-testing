@@ -15,13 +15,14 @@ single installable APK, so they can be tested together before any of them is mer
 
 | Item | Value |
 | --- | --- |
-| Latest code merge | `929c75d82` — *Merge branch 'feat/rich-share-cards' into integration/search-trackers* |
+| Latest code merge | `61ed1552e` — *Merge branch 'feat/achievements' into integration/search-trackers* |
 | Branch state | Local only — this rebase has not been pushed |
 | Base | `master` at `09dbcbb45`, synced with upstream `komikku-app/komikku` |
 | Search | Upstream global-search fixes are in `master`; the fork's `fix/global-search-resilience` is included separately |
 | Trackers | Comick, MangaBaka and Local registered; user-configurable tracker order included |
 | Share cards | Rich image share cards included, with Settings > Appearance > Share card options |
 | Keep-alive | Opt-in battery-optimization keep-alive foreground service included in Settings > Advanced |
+| Achievements | 47-achievement port from Houri, with silent backfill, tier animations, sounds, and a user-configurable chapter goal |
 | Build | `releaseTest` APKs built and signed from this branch |
 
 Commit hashes and the table above describe the state at the time of writing; regenerate the
@@ -39,6 +40,7 @@ branch and update this section if it drifts.
 | `feat/mangabaka-tracker-clean` | MangaBaka tracker |
 | `feat/tracker-ordering` | User-configurable tracker order (drag-to-reorder in Settings > Tracking) |
 | `feat/local-tracker` | Local manga tracker (server-backed tracking) |
+| `feat/achievements` | Houri-style achievements: 47-entry catalog, tier animations, toasts/sounds, silent backfill, rotating chapter goal |
 
 Conceptually the branch is just:
 
