@@ -57,8 +57,8 @@ class AchievementBackfill(
                         .filter { track ->
                             trackerManager.get(track.trackerId)?.getCompletionStatus() == track.status
                         }
-                        .map { it.mangaId }
-                        .toSet()
+                        .map { it.mangaId to it.totalChapters }
+                        .distinct()
                     manager.syncMangaFinished(completed)
                     manager.syncTrackScore(tracks.any { it.score > 0.0 })
                     manager.onTrackerConnected(trackerManager.loggedInTrackers().size)
