@@ -47,8 +47,15 @@ class ChapterGoalTracker(
     }
 
     fun setTarget(target: Int) {
-        prefs.goalTarget().set(target.coerceIn(MIN_TARGET, MAX_TARGET))
-        reset()
+        val safe = target.coerceIn(MIN_TARGET, MAX_TARGET)
+        prefs.goalTarget().set(safe)
+        // Preserve the current period's read count; only clear the notified marker if the
+        // user raised the target above what they've already read this period.
+        val key = period().keyFor(LocalDate.now())
+        val currentProgress = if (prefs.goalPeriodKey().get() == key) progress() else 0
+        if (currentProgress < safe) {
+            prefs.goalNotifiedKey().set("")
+        }
     }
 
     fun progressFraction(): Float {
