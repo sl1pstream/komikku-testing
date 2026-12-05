@@ -402,10 +402,27 @@ object SettingsAchievementsScreen : SearchableSettings {
         animationsEnabled: Boolean,
         progress: Float,
     ) {
-        val prefs = Injekt.get<AchievementPreferences>()
+        val prefs = remember { Injekt.get<AchievementPreferences>() }
         val hasProgress = !isUnlocked && AchievementProgress.hasProgress(achievement.id)
-        val progressValue = if (hasProgress) AchievementProgress.progressFor(achievement.id, prefs) else 0f
-        val progressLabel = if (hasProgress) AchievementProgress.labelFor(achievement.id, prefs) else null
+        val counterPref = remember(achievement.id, isUnlocked) {
+            if (hasProgress) AchievementProgress.preferenceFor(achievement.id, prefs) else null
+        }
+        val currentCount = if (counterPref != null) {
+            val state by counterPref.collectAsState()
+            state
+        } else {
+            0L
+        }
+        val progressValue = if (hasProgress) {
+            AchievementProgress.progressFor(achievement.id, currentCount, isUnlocked = false)
+        } else {
+            0f
+        }
+        val progressLabel = if (hasProgress) {
+            AchievementProgress.labelFor(achievement.id, currentCount, isUnlocked = false)
+        } else {
+            null
+        }
         val alpha = if (isUnlocked) 1f else 0.45f
         val tierColor = when (achievement.tier) {
             AchievementTier.BRONZE -> MaterialTheme.colorScheme.secondary
