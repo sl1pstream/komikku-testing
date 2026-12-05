@@ -1,9 +1,13 @@
 package eu.kanade.tachiyomi.data.achievement
 
+import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.extension.ExtensionManager
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
@@ -13,8 +17,8 @@ import tachiyomi.domain.manga.repository.MangaRepository
 
 /**
  * Watches the state that achievement counters are derived from: library size, installed
- * extensions and connected trackers. These are seeded from the current value, so a
- * preference or table that was already populated before install still counts.
+ * extensions, connected trackers, merged manga and downloads. These are seeded from the
+ * current value, so a preference or table that was already populated before install still counts.
  */
 class FeatureAchievementHooks(
     private val manager: AchievementManager,
@@ -22,6 +26,8 @@ class FeatureAchievementHooks(
     private val extensionManager: ExtensionManager,
     private val trackerManager: TrackerManager,
     private val mergeRepository: MangaMergeRepository,
+    private val downloadCache: DownloadCache,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
     fun install(scope: CoroutineScope) {
@@ -55,6 +61,16 @@ class FeatureAchievementHooks(
                     if (merged.isNotEmpty()) manager.onMerged()
                 }
             }.onFailure { logcat(LogPriority.ERROR, it) { "Merge achievement watcher failed" } }
+        }
+
+        scope.launch(ioDispatcher) {
+            runCatching {
+                downloadCache.changes
+                    .conflate()
+                    .collect {
+                        manager.syncDownloads(downloadCache.awaitTotalDownloadCount().toLong())
+                    }
+            }.onFailure { logcat(LogPriority.ERROR, it) { "Download achievement watcher failed" } }
         }
     }
 }
