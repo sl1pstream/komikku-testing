@@ -15,7 +15,7 @@ single installable APK, so they can be tested together before any of them is mer
 
 | Item | Value |
 | --- | --- |
-| Latest code merge | `61ed1552e` — *Merge branch 'feat/achievements' into integration/search-trackers* |
+| Latest code merge | `f4f9a3217` — *Merge branch 'feat/achievements' into integration/search-trackers* |
 | Branch state | Local only — this rebase has not been pushed |
 | Base | `master` at `09dbcbb45`, synced with upstream `komikku-app/komikku` |
 | Search | Upstream global-search fixes are in `master`; the fork's `fix/global-search-resilience` is included separately |
