@@ -40,7 +40,7 @@ class AchievementBackfill(
 ) {
 
     suspend fun run() {
-        if (prefs.backfillDone().get()) return
+        if (prefs.backfillDone()) return
         withContext(Dispatchers.IO) {
             prefs.suppressOrganicForImport = true
             prefs.suppressNotifications = true
@@ -78,7 +78,7 @@ class AchievementBackfill(
             } finally {
                 prefs.suppressOrganicForImport = false
                 prefs.suppressNotifications = false
-                prefs.backfillDone().set(true)
+                prefs.markBackfillDone()
             }
         }
     }
