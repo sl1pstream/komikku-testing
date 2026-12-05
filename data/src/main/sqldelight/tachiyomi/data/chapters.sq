@@ -168,3 +168,6 @@ WHERE _id = :chapterId;
 
 selectLastInsertedRowId:
 SELECT last_insert_rowid();
+
+getReadCount:
+SELECT count(*) FROM chapters WHERE read = 1;

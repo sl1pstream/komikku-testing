@@ -18,6 +18,7 @@ kotlin {
 dependencies {
     implementation(projects.sourceApi)
     implementation(projects.core.common)
+    implementation(projects.i18nKmk)
 
     implementation(libs.bundles.kotlinx.coroutines)
     implementation(libs.bundles.serialization)
