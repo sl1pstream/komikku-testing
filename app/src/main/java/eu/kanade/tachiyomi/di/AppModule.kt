@@ -220,7 +220,7 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { ChapterGoalTracker(get()) }
         addSingletonFactory { AchievementManager(get(), get(), get()) }
         addSingletonFactory { ReaderAchievementHandler(get()) }
-        addSingletonFactory { FeatureAchievementHooks(get(), get(), get(), get(), get()) }
+        addSingletonFactory { FeatureAchievementHooks(get(), get(), get(), get(), get(), get()) }
         addSingletonFactory {
             AchievementBackfill(get(), get(), get(), get(), get(), get(), get(), get(), get(), get())
         }

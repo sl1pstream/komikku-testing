@@ -445,15 +445,16 @@ class Downloader(
             } else {
                 tmpDir.renameTo(chapterDirname)
             }
+            // KMK -->
+            // Increment before cache.addChapter() notifies downloadCache.changes, so the
+            // FeatureAchievementHooks observer sees the updated counter and never double-counts.
+            runCatching { achievementManager.onChapterDownloaded() }
+            // KMK <--
             cache.addChapter(chapterDirname, mangaDir, download.manga)
 
             DiskUtil.createNoMediaFile(tmpDir, context)
 
             download.status = Download.State.DOWNLOADED
-
-            // Count the finished download for the achievements without letting a failure here
-            // mark a successfully downloaded chapter as errored or silently drop the count.
-            runCatching { achievementManager.onChapterDownloaded() }
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
             // If the page list threw, it will resume here
