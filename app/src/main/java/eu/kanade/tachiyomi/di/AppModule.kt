@@ -18,6 +18,11 @@ import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.data.BackupRestoreStatus
 import eu.kanade.tachiyomi.data.LibraryUpdateStatus
 import eu.kanade.tachiyomi.data.SyncStatus
+import eu.kanade.tachiyomi.data.achievement.AchievementBackfill
+import eu.kanade.tachiyomi.data.achievement.AchievementNotifier
+import eu.kanade.tachiyomi.data.achievement.AchievementSoundPlayer
+import eu.kanade.tachiyomi.data.achievement.FeatureAchievementHooks
+import eu.kanade.tachiyomi.data.achievement.ReaderAchievementHandler
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.cache.PagePreviewCache
@@ -53,6 +58,10 @@ import tachiyomi.data.Mangas
 import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.data.StringListColumnAdapter
 import tachiyomi.data.UpdateStrategyColumnAdapter
+import tachiyomi.domain.achievement.service.AchievementManager
+import tachiyomi.domain.achievement.service.AchievementPreferences
+import tachiyomi.domain.achievement.service.AchievementUnlockNotifier
+import tachiyomi.domain.achievement.service.ChapterGoalTracker
 import tachiyomi.domain.manga.interactor.GetCustomMangaInfo
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.storage.service.StorageManager
@@ -203,6 +212,19 @@ class AppModule(val app: Application) : InjektModule {
         // AM (CONNECTIONS) -->
         addSingletonFactory { ConnectionsManager() }
         // <-- AM (CONNECTIONS)
+
+        // KMK achievements -->
+        addSingletonFactory { AchievementPreferences(get()) }
+        addSingletonFactory { AchievementSoundPlayer(app, get()) }
+        addSingletonFactory<AchievementUnlockNotifier> { AchievementNotifier(app, get(), get()) }
+        addSingletonFactory { ChapterGoalTracker(get()) }
+        addSingletonFactory { AchievementManager(get(), get(), get()) }
+        addSingletonFactory { ReaderAchievementHandler(get()) }
+        addSingletonFactory { FeatureAchievementHooks(get(), get(), get(), get(), get()) }
+        addSingletonFactory {
+            AchievementBackfill(get(), get(), get(), get(), get(), get(), get(), get(), get(), get())
+        }
+        // <-- KMK achievements
 
         // Asynchronously init expensive components for a faster cold start
         ContextCompat.getMainExecutor(app).execute {
