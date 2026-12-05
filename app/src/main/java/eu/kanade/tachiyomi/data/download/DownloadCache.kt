@@ -235,8 +235,19 @@ class DownloadCache(
                 // Reuse existing SourceDirectory if another source shares the same directory URI
                 sourceDir = rootDownloadsDir.sourceDirs.values.firstOrNull { it.dir?.uri == sourceUniFile.uri }
                     ?: SourceDirectory(sourceUniFile)
-                // KMK <--
                 rootDownloadsDir.sourceDirs += manga.source to sourceDir
+                // Also register this sourceDir under every other source that maps to the same
+                // folder name, so getTotalDownloadCount()'s distinctBy { it.dir?.uri } sees one
+                // object for the shared folder and the achievement backfill count matches reality.
+                val sourceDirName = provider.getSourceDirName(source).lowercase()
+                (sourceManager.getVisibleOnlineSources() + sourceManager.getStubSources())
+                    .filter { provider.getSourceDirName(it).lowercase() == sourceDirName && it.id != manga.source }
+                    .forEach { otherSource ->
+                        if (rootDownloadsDir.sourceDirs[otherSource.id] == null) {
+                            rootDownloadsDir.sourceDirs += otherSource.id to sourceDir
+                        }
+                    }
+                // KMK <--
             }
 
             // Retrieve the cached manga directory or cache a new one
