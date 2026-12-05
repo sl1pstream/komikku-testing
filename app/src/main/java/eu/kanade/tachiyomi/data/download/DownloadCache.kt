@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -108,34 +109,41 @@ class DownloadCache(
     private val rootDownloadsDirMutex = Mutex()
     private var rootDownloadsDir = RootDirectory(storageManager.getDownloadsDirectory())
 
+    // KMK -->
+    private val initJob: Job
+    // KMK <--
+
     init {
         // Attempt to read cache file
-        scope.launch {
-            rootDownloadsDirMutex.withLock {
-                try {
-                    if (diskCacheFile.exists()) {
-                        val diskCache = diskCacheFile.inputStream().use {
-                            ProtoBuf.decodeFromByteArray<RootDirectory>(it.readBytes())
+        // KMK -->
+        initJob =
+            // KMK <--
+            scope.launch {
+                rootDownloadsDirMutex.withLock {
+                    try {
+                        if (diskCacheFile.exists()) {
+                            val diskCache = diskCacheFile.inputStream().use {
+                                ProtoBuf.decodeFromByteArray<RootDirectory>(it.readBytes())
+                            }
+                            // KMK -->
+                            // The disk cache stores a folder shared by several source ids once per id, so link
+                            // those ids to one copy again, as renewCache does
+                            val sourceDirsByUri = diskCache.sourceDirs.values
+                                .mapNotNull { sourceDir -> sourceDir.dir?.uri?.let { it to sourceDir } }
+                                .toMap()
+                            diskCache.sourceDirs = diskCache.sourceDirs.mapValues { (_, sourceDir) ->
+                                sourceDir.dir?.uri?.let { sourceDirsByUri[it] } ?: sourceDir
+                            }
+                            // KMK <--
+                            rootDownloadsDir = diskCache
+                            lastRenew = System.currentTimeMillis()
                         }
-                        // KMK -->
-                        // The disk cache stores a folder shared by several source ids once per id, so link
-                        // those ids to one copy again, as renewCache does
-                        val sourceDirsByUri = diskCache.sourceDirs.values
-                            .mapNotNull { sourceDir -> sourceDir.dir?.uri?.let { it to sourceDir } }
-                            .toMap()
-                        diskCache.sourceDirs = diskCache.sourceDirs.mapValues { (_, sourceDir) ->
-                            sourceDir.dir?.uri?.let { sourceDirsByUri[it] } ?: sourceDir
-                        }
-                        // KMK <--
-                        rootDownloadsDir = diskCache
-                        lastRenew = System.currentTimeMillis()
+                    } catch (e: Throwable) {
+                        logcat(LogPriority.ERROR, e) { "Failed to initialize from disk cache" }
+                        diskCacheFile.delete()
                     }
-                } catch (e: Throwable) {
-                    logcat(LogPriority.ERROR, e) { "Failed to initialize from disk cache" }
-                    diskCacheFile.delete()
                 }
             }
-        }
 
         storageManager.changes
             .onEach { invalidateCache() }
@@ -187,6 +195,28 @@ class DownloadCache(
     fun getTotalDownloadCount(): Int {
         renewCache()
 
+        return /* KMK --> */ countTotalDownloads() /* KMK <-- */
+    }
+
+    // KMK -->
+    /**
+     * Waits for disk cache initialization and any active or triggered cache renewal to finish
+     * before counting downloaded chapters under [rootDownloadsDirMutex].
+     */
+    suspend fun awaitTotalDownloadCount(): Int = withContext(Dispatchers.IO) {
+        initJob.join()
+        renewCache()
+        var job = renewalJob
+        while (job?.isActive == true) {
+            job.join()
+            job = renewalJob
+        }
+        rootDownloadsDirMutex.withLock {
+            countTotalDownloads()
+        }
+    }
+
+    private fun countTotalDownloads(): Int {
         // The disk index stores a folder shared by several ids once per id
         return rootDownloadsDir.sourceDirs.values.distinctBy { it.dir?.uri }.sumOf { sourceDir ->
             sourceDir.mangaDirs.values.sumOf { mangaDir ->
@@ -194,6 +224,7 @@ class DownloadCache(
             }
         }
     }
+    // KMK <--
 
     /**
      * Returns the amount of downloaded chapters for a manga.

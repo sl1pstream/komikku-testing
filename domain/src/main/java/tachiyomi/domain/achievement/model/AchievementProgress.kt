@@ -1,5 +1,6 @@
 package tachiyomi.domain.achievement.model
 
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.domain.achievement.service.AchievementPreferences
 
 /**
@@ -101,32 +102,41 @@ object AchievementProgress {
 
     fun thresholdFor(id: String): Long? = thresholds[id]
 
-    fun currentFor(id: String, prefs: AchievementPreferences): Long = when (id) {
-        in organicIds -> prefs.organicChaptersRead().get()
-        in finishedIds -> prefs.mangaFinishedCount().get()
-        in libraryIds -> prefs.libraryMangaCount().get()
-        in downloadIds -> prefs.counter("downloads").get()
-        in sourceIds -> prefs.counter("sources").get()
-        in trackerIds -> prefs.trackerCount().get()
-        "binge_50", "binge_100" -> prefs.dailyCounter("binge").get()
-        "night_owl" -> prefs.dailyCounter("after_midnight_reads").get()
-        "midnight_100" -> prefs.dailyCounter("midnight_reads").get()
-        "weekend_warrior" -> prefs.weekendReadCount().get()
-        else -> 0L
-    }.coerceAtLeast(0L)
+    fun preferenceFor(id: String, prefs: AchievementPreferences): Preference<Long>? = when (id) {
+        in organicIds -> prefs.organicChaptersRead()
+        in finishedIds -> prefs.mangaFinishedCount()
+        in libraryIds -> prefs.libraryMangaCount()
+        in downloadIds -> prefs.counter("downloads")
+        in sourceIds -> prefs.counter("sources")
+        in trackerIds -> prefs.trackerCount()
+        "binge_50", "binge_100" -> prefs.dailyCounter("binge")
+        "night_owl" -> prefs.dailyCounter("after_midnight_reads")
+        "midnight_100" -> prefs.dailyCounter("midnight_reads")
+        "weekend_warrior" -> prefs.weekendReadCount()
+        else -> null
+    }
 
-    fun progressFor(id: String, prefs: AchievementPreferences): Float {
-        if (prefs.isUnlocked(id)) return 1f
+    fun currentFor(id: String, prefs: AchievementPreferences): Long =
+        (preferenceFor(id, prefs)?.get() ?: 0L).coerceAtLeast(0L)
+
+    fun progressFor(id: String, current: Long, isUnlocked: Boolean): Float {
+        if (isUnlocked) return 1f
         val target = thresholdFor(id) ?: return 0f
         if (target <= 0) return 0f
-        return (currentFor(id, prefs).toFloat() / target.toFloat()).coerceIn(0f, 1f)
+        return (current.coerceAtLeast(0L).toFloat() / target.toFloat()).coerceIn(0f, 1f)
     }
 
-    fun labelFor(id: String, prefs: AchievementPreferences): String? {
+    fun labelFor(id: String, current: Long, isUnlocked: Boolean): String? {
         val target = thresholdFor(id) ?: return null
-        if (prefs.isUnlocked(id)) return "$target/$target"
-        return "${currentFor(id, prefs).coerceAtMost(target)}/$target"
+        if (isUnlocked) return "$target/$target"
+        return "${current.coerceAtLeast(0L).coerceAtMost(target)}/$target"
     }
+
+    fun progressFor(id: String, prefs: AchievementPreferences): Float =
+        progressFor(id, currentFor(id, prefs), prefs.isUnlocked(id))
+
+    fun labelFor(id: String, prefs: AchievementPreferences): String? =
+        labelFor(id, currentFor(id, prefs), prefs.isUnlocked(id))
 
     fun hasProgress(id: String): Boolean = thresholds.containsKey(id)
 }
