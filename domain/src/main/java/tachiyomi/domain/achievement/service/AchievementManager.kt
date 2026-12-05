@@ -155,12 +155,18 @@ class AchievementManager(
     }
 
     @Synchronized
-    fun syncMangaFinished(mangaIds: Set<Long>) {
+    fun syncMangaFinished(completed: List<Pair<Long, Long>>) {
         if (!prefs.achievementsEnabled().get()) return
-        mangaIds.forEach { prefs.claimFinishedManga(it) }
-        prefs.setMangaFinishedCount(mangaIds.size.toLong())
+        val distinct = completed.distinctBy { it.first }
+        distinct.forEach { (mangaId, _) -> prefs.claimFinishedManga(mangaId) }
+        prefs.setMangaFinishedCount(distinct.size.toLong())
         val unlocked = mutableListOf<String>()
-        finishThresholds(mangaIds.size.toLong(), unlocked)
+        finishThresholds(distinct.size.toLong(), unlocked)
+        // The length tiers need the chapter count, which a bare manga id set cannot carry.
+        // The tracker sync already knows it per completed manga, so use it here too - the
+        // live completion path (onMangaCompleted) already does.
+        if (distinct.any { it.second >= 200L }) tryUnlock("long_runner", unlocked)
+        if (distinct.any { it.second >= 500L }) tryUnlock("ultra_long", unlocked)
         notifyIfNeeded(unlocked)
     }
 
