@@ -28,6 +28,8 @@ interface ChapterRepository {
 
     suspend fun getChapterByUrlAndMangaId(url: String, mangaId: Long): Chapter?
 
+    suspend fun getReadCount(): Long
+
     // SY -->
     suspend fun getChapterByUrl(url: String): List<Chapter>
 

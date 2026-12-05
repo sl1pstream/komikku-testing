@@ -1,0 +1,132 @@
+package eu.kanade.tachiyomi.data.achievement
+
+import eu.kanade.tachiyomi.data.download.DownloadCache
+import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.extension.ExtensionManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.achievement.model.AchievementHistoryBackfill
+import tachiyomi.domain.achievement.service.AchievementManager
+import tachiyomi.domain.achievement.service.AchievementPreferences
+import tachiyomi.domain.chapter.repository.ChapterRepository
+import tachiyomi.domain.history.repository.HistoryRepository
+import tachiyomi.domain.manga.repository.MangaMergeRepository
+import tachiyomi.domain.manga.repository.MangaRepository
+import tachiyomi.domain.track.repository.TrackRepository
+import java.time.Instant
+import java.time.ZoneId
+
+/**
+ * One-time, silent import of the progress that already exists in Komikku.
+ *
+ * Guarded by [AchievementPreferences.backfillDone], which is only written after the
+ * pass finishes, so a crash midway simply retries on the next launch. Notifications
+ * are suppressed for the whole pass: unlocking forty achievements at startup should
+ * not fire forty toasts.
+ */
+class AchievementBackfill(
+    private val prefs: AchievementPreferences,
+    private val manager: AchievementManager,
+    private val mangaRepository: MangaRepository,
+    private val chapterRepository: ChapterRepository,
+    private val historyRepository: HistoryRepository,
+    private val downloadCache: DownloadCache,
+    private val extensionManager: ExtensionManager,
+    private val trackRepository: TrackRepository,
+    private val trackerManager: TrackerManager,
+    private val mergeRepository: MangaMergeRepository,
+) {
+
+    suspend fun run() {
+        if (prefs.backfillDone().get()) return
+        withContext(Dispatchers.IO) {
+            prefs.suppressOrganicForImport = true
+            prefs.suppressNotifications = true
+            try {
+                step("library") {
+                    manager.onLibraryCountChanged(mangaRepository.getFavorites().size.toLong())
+                }
+                step("organic chapters") {
+                    manager.syncOrganicChapters(chapterRepository.getReadCount())
+                }
+                step("completed manga") {
+                    val tracks = trackRepository.getTracks()
+                    val completed = tracks
+                        .filter { track ->
+                            trackerManager.get(track.trackerId)?.getCompletionStatus() == track.status
+                        }
+                        .map { it.mangaId }
+                        .toSet()
+                    manager.syncMangaFinished(completed)
+                    manager.syncTrackScore(tracks.any { it.score > 0.0 })
+                    manager.onTrackerConnected(trackerManager.loggedInTrackers().size)
+                }
+                step("downloads") {
+                    manager.syncDownloads(downloadCache.getTotalDownloadCount().toLong())
+                }
+                step("sources") {
+                    manager.syncSources(extensionManager.installedExtensionsFlow.value.size.toLong())
+                }
+                step("merges") {
+                    manager.syncMerged(mergeRepository.getMergedManga().isNotEmpty())
+                }
+                step("history") {
+                    manager.syncHistory(computeHistory(historyRepository.getAllReadDates()))
+                }
+            } finally {
+                prefs.suppressOrganicForImport = false
+                prefs.suppressNotifications = false
+                prefs.backfillDone().set(true)
+            }
+        }
+    }
+
+    private suspend fun step(name: String, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (throwable: Throwable) {
+            logcat(LogPriority.ERROR, throwable) { "Achievement backfill step failed: $name" }
+        }
+    }
+
+    private fun computeHistory(dates: List<Long>): AchievementHistoryBackfill {
+        if (dates.isEmpty()) return AchievementHistoryBackfill()
+        val zone = ZoneId.systemDefault()
+        var earlyBird = false
+        var lunchBreak = false
+        val perDay = HashMap<Long, Long>()
+        val afterMidnightPerDay = HashMap<Long, Long>()
+        val midnightPerDay = HashMap<Long, Long>()
+        val weekendPerDay = HashMap<Long, Long>()
+
+        for (date in dates) {
+            val local = Instant.ofEpochMilli(date).atZone(zone)
+            val hour = local.hour
+            val minute = local.minute
+            val day = local.toLocalDate().toEpochDay()
+            perDay.merge(day, 1L, Long::plus)
+            if (hour < 6) earlyBird = true
+            if ((hour == 11 && minute >= 30) || hour == 12 || (hour == 13 && minute <= 30)) {
+                lunchBreak = true
+            }
+            if (hour == 0) afterMidnightPerDay.merge(day, 1L, Long::plus)
+            if (hour in 0..3) midnightPerDay.merge(day, 1L, Long::plus)
+            val dayOfWeek = local.dayOfWeek.value
+            if (dayOfWeek == 6 || dayOfWeek == 7) {
+                val weekendKey = if (dayOfWeek == 7) day - 1L else day
+                weekendPerDay.merge(weekendKey, 1L, Long::plus)
+            }
+        }
+
+        return AchievementHistoryBackfill(
+            earlyBird = earlyBird,
+            lunchBreak = lunchBreak,
+            nightOwlCount = afterMidnightPerDay.values.maxOrNull() ?: 0L,
+            midnightCount = midnightPerDay.values.maxOrNull() ?: 0L,
+            bingeCount = perDay.values.maxOrNull() ?: 0L,
+            weekendCount = weekendPerDay.values.maxOrNull() ?: 0L,
+        )
+    }
+}
