@@ -100,6 +100,13 @@ abstract class BaseTracker(
     }
 
     override suspend fun setRemoteLastChapterRead(track: Track, chapterNumber: Int): /* KMK --> */ Track /* KMK <-- */ {
+        // KMK -->
+        // Reading the last chapter flips the status to Completed without going through
+        // [setRemoteStatus], so the completion has to be detected here too - otherwise the
+        // Long Runner / Ultra Long / finished-manga achievements never fire for a series that
+        // was finished by reading it.
+        val wasCompleted = track.status == getCompletionStatus()
+        // KMK <--
         if (
             track.last_chapter_read == 0.0 &&
             track.last_chapter_read < chapterNumber &&
@@ -112,6 +119,13 @@ abstract class BaseTracker(
             track.status = getCompletionStatus()
             track.finished_reading_date = System.currentTimeMillis()
         }
+        // KMK -->
+        // Only report on a real transition into the completed status, so a re-read of an
+        // already completed series does not re-fire the completion tiers.
+        if (!wasCompleted && track.status == getCompletionStatus()) {
+            achievementManager.onMangaCompleted(track.manga_id, track.total_chapters)
+        }
+        // KMK <--
         updateRemote(track)
         // KMK -->
         return track

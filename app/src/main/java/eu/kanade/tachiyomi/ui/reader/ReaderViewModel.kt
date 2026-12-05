@@ -877,6 +877,20 @@ class ReaderViewModel @JvmOverloads constructor(
         }
         // SY <--
 
+        // KMK -->
+        // The reader just reached the last chapter of the series, so from the reader's point of
+        // view the manga is finished (or caught up). Report it so the completion achievements -
+        // Long Runner, Ultra Long and the finished-manga tiers - can unlock. The manager claims
+        // the manga, so redisplaying the last page later cannot double-fire.
+        val isFinalChapter = unfilteredChapterList.none { it.sourceOrder > readerChapter.chapter.source_order }
+        if (isFinalChapter) {
+            val mangaId = manga?.id ?: readerChapter.chapter.manga_id ?: 0L
+            if (mangaId > 0L) {
+                achievementHandler.onMangaCompleted(mangaId = mangaId, totalChapters = unfilteredChapterList.size.toLong())
+            }
+        }
+        // KMK <--
+
         updateTrackChapterRead(readerChapter)
         deleteChapterIfNeeded(readerChapter)
 
