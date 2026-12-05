@@ -4,7 +4,10 @@ import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.achievement.model.AchievementHistoryBackfill
@@ -64,6 +67,12 @@ class AchievementBackfill(
                     manager.onTrackerConnected(trackerManager.loggedInTrackers().size)
                 }
                 step("downloads") {
+                    // DownloadCache builds its index asynchronously. Wait for it to finish
+                    // (up to 30 s) so getTotalDownloadCount() returns the real number rather
+                    // than 0, which would overwrite a correct counter with a stale value.
+                    withTimeoutOrNull(30_000L) {
+                        downloadCache.isInitializing.filter { !it }.first()
+                    }
                     manager.syncDownloads(downloadCache.getTotalDownloadCount().toLong())
                 }
                 step("sources") {
