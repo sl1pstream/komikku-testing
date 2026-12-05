@@ -90,6 +90,7 @@ import tachiyomi.core.common.util.lang.compareToWithCollator
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withIOContext
+import tachiyomi.domain.achievement.service.AchievementManager
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.SetMangaCategories
 import tachiyomi.domain.category.model.Category
@@ -1446,6 +1447,7 @@ class LibraryScreenModel(
 
     fun search(query: String?) {
         mutableState.update { it.copy(searchQuery = query) }
+        query?.let { Injekt.get<AchievementManager>().onLibrarySearchQuery(it) }
     }
 
     fun updateActiveCategoryIndex(index: Int) {

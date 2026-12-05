@@ -52,6 +52,11 @@ class HistoryRepositoryImpl(
         return handler.awaitOne { historyQueries.getReadDuration() }
     }
 
+    override suspend fun getAllReadDates(): List<Long> {
+        return handler.awaitList { historyQueries.getAllReadDates { it?.time ?: 0L } }
+            .filter { it > 0L }
+    }
+
     override suspend fun getHistoryByMangaId(mangaId: Long): List<History> {
         return handler.awaitList { historyQueries.getHistoryByMangaId(mangaId, HistoryMapper::mapHistory) }
     }
