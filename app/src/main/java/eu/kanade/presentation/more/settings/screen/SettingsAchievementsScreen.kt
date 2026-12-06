@@ -64,6 +64,7 @@ object SettingsAchievementsScreen : SearchableSettings {
             getHeader(),
             getGeneralGroup(),
             getGoalGroup(),
+            getCompletionNoteGroup(),
             getAchievementsGridGroup(),
         )
     }
@@ -291,6 +292,31 @@ object SettingsAchievementsScreen : SearchableSettings {
                         tracker.setTarget(it)
                     },
                 ),
+            ),
+        )
+    }
+
+    /**
+     * Explains how the completion badges count, since the underlying counter comes from the
+     * silent import of tracker statuses rather than from chapters read on the device.
+     */
+    @Composable
+    private fun getCompletionNoteGroup(): Preference.PreferenceGroup {
+        val completionBadgeTitles = listOf(
+            "first_manga_finished",
+            "five_manga_finished",
+            "ten_manga_finished",
+            "twenty_manga_finished",
+            "fifty_manga_finished",
+        ).mapNotNull { Achievements.forId(it)?.title }
+        val note = stringResource(
+            KMR.strings.achievements_completion_badges_note,
+            completionBadgeTitles.map { stringResource(it) }.joinToString(", "),
+        )
+        return Preference.PreferenceGroup(
+            title = "",
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.InfoPreference(note),
             ),
         )
     }
