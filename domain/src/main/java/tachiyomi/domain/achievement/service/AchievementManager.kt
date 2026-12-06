@@ -51,16 +51,33 @@ class AchievementManager(
         notifyIfNeeded(unlocked)
     }
 
+    /**
+     * A tracker reported a title as Completed. Only this path advances the finished-manga
+     * counters, because tracker status is the definition the completion badges describe;
+     * chapter counts read on the device alone are not trusted for them.
+     */
     @Synchronized
-    fun onMangaCompleted(mangaId: Long, totalChapters: Long) {
+    fun onMangaCompletedByTracker(mangaId: Long, totalChapters: Long) {
         if (!prefs.achievementsEnabled().get()) return
         if (mangaId > 0L && !prefs.claimFinishedManga(mangaId)) return
         prefs.incrementMangaFinished()
         val count = prefs.mangaFinishedCount().get().coerceAtLeast(0L)
         val unlocked = mutableListOf<String>()
         finishThresholds(count, unlocked)
-        if (totalChapters >= 200L) tryUnlock("long_runner", unlocked)
-        if (totalChapters >= 500L) tryUnlock("ultra_long", unlocked)
+        evaluateLengthTiers(totalChapters, unlocked)
+        notifyIfNeeded(unlocked)
+    }
+
+    /**
+     * The reader reached the last chapter. Length milestones are about how long a series is,
+     * which the chapter list already knows, so they may be awarded without a tracker; the
+     * finished-manga counters stay untouched here.
+     */
+    @Synchronized
+    fun onMangaReadToEnd(totalChapters: Long) {
+        if (!prefs.achievementsEnabled().get()) return
+        val unlocked = mutableListOf<String>()
+        evaluateLengthTiers(totalChapters, unlocked)
         notifyIfNeeded(unlocked)
     }
 
@@ -164,7 +181,7 @@ class AchievementManager(
         finishThresholds(distinct.size.toLong(), unlocked)
         // The length tiers need the chapter count, which a bare manga id set cannot carry.
         // The tracker sync already knows it per completed manga, so use it here too - the
-        // live completion path (onMangaCompleted) already does.
+        // live completion path (onMangaCompletedByTracker) already does.
         if (distinct.any { it.second >= 200L }) tryUnlock("long_runner", unlocked)
         if (distinct.any { it.second >= 500L }) tryUnlock("ultra_long", unlocked)
         notifyIfNeeded(unlocked)
@@ -256,6 +273,11 @@ class AchievementManager(
         if (count >= 5000L) tryUnlock("five_thousand", out)
         if (count >= 10000L) tryUnlock("ten_thousand", out)
         if (count >= 20000L) tryUnlock("ultimate_ink_god", out)
+    }
+
+    private fun evaluateLengthTiers(totalChapters: Long, out: MutableList<String>) {
+        if (totalChapters >= 200L) tryUnlock("long_runner", out)
+        if (totalChapters >= 500L) tryUnlock("ultra_long", out)
     }
 
     private fun finishThresholds(count: Long, out: MutableList<String>) {
