@@ -41,7 +41,7 @@ import uy.kohesive.injekt.api.get
 import kotlin.time.Duration.Companion.seconds // KMK --> // KMK <--
 
 // KMK -->
-/** Per-source budget; below the shared OkHttp call timeout. */
+/** Per-source request budget, started once a permit is held; below the shared OkHttp call timeout. */
 private val SEARCH_TIMEOUT = 30.seconds
 
 /** Bound the amount of manga metadata and covers retained from one source. */
@@ -204,14 +204,14 @@ abstract class SearchScreenModel(
 
                     try {
                         // KMK -->
-                        val page = withTimeout(SEARCH_TIMEOUT) {
-                            // KMK -->
-                            requestSemaphore.withPermit {
+                        val page = requestSemaphore.withPermit {
+                            // The deadline starts only once a permit is held, so time spent queued
+                            // behind other sources does not count against this source's budget.
+                            withTimeout(SEARCH_TIMEOUT) {
                                 withContext(Dispatchers.IO) {
                                     source.getSearchManga(1, query.sanitize(), source.getFilterList())
                                 }
                             }
-                            // KMK <--
                         }
                         // KMK <--
 
