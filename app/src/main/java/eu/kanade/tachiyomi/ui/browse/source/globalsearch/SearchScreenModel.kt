@@ -45,7 +45,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds // KMK --> // KMK <--
 
 // KMK -->
-/** Per-source budget; below the shared OkHttp call timeout. */
+/** Per-source request budget, started once a permit is held; below the shared OkHttp call timeout. */
 private val SEARCH_TIMEOUT = 30.seconds
 
 /** Bound the amount of manga metadata and covers retained from one source. */
@@ -244,8 +244,10 @@ abstract class SearchScreenModel(
 
                     try {
                         // KMK -->
-                        val page = withTimeout(SEARCH_TIMEOUT) {
-                            withContext(coroutineDispatcher) {
+                        val page = withContext(coroutineDispatcher) {
+                            // The deadline starts only once the dispatcher gives this source a slot, so the time
+                            // it spends queued behind other sources does not count against its budget.
+                            withTimeout(SEARCH_TIMEOUT) {
                                 source.getSearchManga(1, query.sanitize(), source.getFilterList())
                             }
                         }
