@@ -883,12 +883,7 @@ class ReaderViewModel @JvmOverloads constructor(
         // Long Runner, Ultra Long and the finished-manga tiers - can unlock. The manager claims
         // the manga, so redisplaying the last page later cannot double-fire.
         val isFinalChapter = unfilteredChapterList.none { it.sourceOrder > readerChapter.chapter.source_order }
-        // Opening the newest chapter of an ongoing series says nothing about whether the series
-        // was finished, and the manager claims the manga on the first report, so a premature one
-        // could never be corrected. Mirror how the rest of the app decides a title is finished
-        // (StatsScreenModel: status Completed and no unread chapters).
-        val nothingUnread = unfilteredChapterList.all { it.read || it.id == readerChapter.chapter.id }
-        if (isFinalChapter && nothingUnread) {
+        if (isFinalChapter) {
             val mangaId = manga?.id ?: readerChapter.chapter.manga_id ?: 0L
             if (mangaId > 0L) {
                 achievementHandler.onMangaCompleted(mangaId = mangaId, totalChapters = unfilteredChapterList.size.toLong())
