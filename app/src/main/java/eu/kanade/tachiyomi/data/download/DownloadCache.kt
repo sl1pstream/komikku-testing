@@ -204,16 +204,25 @@ class DownloadCache(
      * before counting downloaded chapters under [rootDownloadsDirMutex].
      */
     suspend fun awaitTotalDownloadCount(): Int = withContext(Dispatchers.IO) {
-        initJob.join()
-        renewCache()
-        var job = renewalJob
-        while (job?.isActive == true) {
-            job.join()
-            job = renewalJob
-        }
-        rootDownloadsDirMutex.withLock {
-            countTotalDownloads()
-        }
+        // The deadline covers the lock as well as the joins: a renewal can hold the mutex, and a
+        // caller blocked on it would otherwise outlive the timeout. A stale snapshot is fine -
+        // the download watcher re-reads whenever the cache actually changes.
+        withTimeoutOrNull(AWAIT_DOWNLOAD_COUNT_TIMEOUT) {
+            initJob.join()
+            renewCache()
+            while (true) {
+                val job = renewalJob ?: break
+                if (!job.isActive) break
+                job.join()
+            }
+            rootDownloadsDirMutex.withLock {
+                countTotalDownloads()
+            }
+        } ?: getTotalDownloadCount()
+    }
+
+    private companion object {
+        val AWAIT_DOWNLOAD_COUNT_TIMEOUT = 5.seconds
     }
 
     private fun countTotalDownloads(): Int {
