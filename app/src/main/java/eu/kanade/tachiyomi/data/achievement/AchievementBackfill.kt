@@ -58,16 +58,7 @@ class AchievementBackfill(
                     manager.syncOrganicChapters(chapterRepository.getReadCount())
                 } && coreStepsOk
                 coreStepsOk = step("completed manga") {
-                    val tracks = trackRepository.getTracks()
-                    val completed = tracks
-                        .filter { track ->
-                            trackerManager.get(track.trackerId)?.getCompletionStatus() == track.status
-                        }
-                        .map { it.mangaId to it.totalChapters }
-                        .distinct()
-                    manager.syncMangaFinished(completed)
-                    manager.syncTrackScore(tracks.any { it.score > 0.0 })
-                    manager.onTrackerConnected(trackerManager.loggedInTrackers().size)
+                    syncTrackers()
                 }
                 step("downloads") {
                     // Wait for DownloadCache's disk index load and any startup renewal to
@@ -99,6 +90,43 @@ class AchievementBackfill(
                 }
             }
         }
+    }
+
+    /**
+     * Re-derives the tracker-backed progress - completed titles, track score, connected tracker
+     * count - from the track table. Runs on every launch rather than behind the import version:
+     * tracker status is the one input that changes while the app is closed (a series marked
+     * completed on the tracker's website), and re-reading it is a single query. Everything the
+     * import does that cannot safely be repeated stays behind the version gate.
+     */
+    suspend fun refreshTrackerCompletions() {
+        if (!prefs.achievementsEnabled().get()) return
+        withContext(Dispatchers.IO) {
+            val notificationsWereSuppressed = prefs.suppressNotifications
+            prefs.suppressNotifications = true
+            try {
+                syncTrackers()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (throwable: Throwable) {
+                logcat(LogPriority.ERROR, throwable) { "Achievement tracker refresh failed" }
+            } finally {
+                prefs.suppressNotifications = notificationsWereSuppressed
+            }
+        }
+    }
+
+    private suspend fun syncTrackers() {
+        val tracks = trackRepository.getTracks()
+        val completed = tracks
+            .filter { track ->
+                trackerManager.get(track.trackerId)?.getCompletionStatus() == track.status
+            }
+            .map { it.mangaId to it.totalChapters }
+            .distinct()
+        manager.syncMangaFinished(completed)
+        manager.syncTrackScore(tracks.any { it.score > 0.0 })
+        manager.onTrackerConnected(trackerManager.loggedInTrackers().size)
     }
 
     /**
