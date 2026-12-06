@@ -13,7 +13,8 @@ class ReaderAchievementHandler(
         runCatching { manager.onChapterRead(incognito) }
     }
 
-    fun onMangaCompleted(mangaId: Long, totalChapters: Long) {
-        runCatching { manager.onMangaCompleted(mangaId, totalChapters) }
+    /** Length milestones only; the finished-manga counters come from tracker status. */
+    fun onMangaReadToEnd(totalChapters: Long) {
+        runCatching { manager.onMangaReadToEnd(totalChapters) }
     }
 }
