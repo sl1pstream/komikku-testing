@@ -230,13 +230,17 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         // KMK achievements -->
         scope.launch {
+            val achievementBackfill = Injekt.get<AchievementBackfill>()
             if (!Injekt.get<AchievementPreferences>().backfillDone()) {
                 runCatching {
                     kotlinx.coroutines.withContext(Dispatchers.IO) {
-                        Injekt.get<AchievementBackfill>().run()
+                        achievementBackfill.run()
                     }
                 }.onFailure { logcat(LogPriority.ERROR, it) { "Achievement backfill failed" } }
             }
+            // Tracker status is the only achievement input that goes stale while the app is
+            // closed, so re-derive it on every launch instead of waiting for a version bump.
+            achievementBackfill.refreshTrackerCompletions()
             // Install the live watchers only after the silent backfill, otherwise their first
             // emissions would toast the same achievements the backfill is meant to import quietly.
             Injekt.get<FeatureAchievementHooks>().install(this)
