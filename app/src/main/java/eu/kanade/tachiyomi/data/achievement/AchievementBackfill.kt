@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.achievement
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.extension.ExtensionManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -45,14 +46,18 @@ class AchievementBackfill(
         withContext(Dispatchers.IO) {
             prefs.suppressOrganicForImport = true
             prefs.suppressNotifications = true
+            var ranAllSteps = false
+            var coreStepsOk = true
             try {
-                step("library") {
+                // These counters cannot be re-derived from live flows, so a failure here leaves
+                // the version unrecorded and retries on the next launch.
+                coreStepsOk = step("library") {
                     manager.onLibraryCountChanged(mangaRepository.getFavorites().size.toLong())
-                }
-                step("organic chapters") {
+                } && coreStepsOk
+                coreStepsOk = step("organic chapters") {
                     manager.syncOrganicChapters(chapterRepository.getReadCount())
-                }
-                step("completed manga") {
+                } && coreStepsOk
+                coreStepsOk = step("completed manga") {
                     val tracks = trackRepository.getTracks()
                     val completed = tracks
                         .filter { track ->
@@ -81,19 +86,34 @@ class AchievementBackfill(
                 step("history") {
                     manager.syncHistory(computeHistory(historyRepository.getAllReadDates()))
                 }
+                ranAllSteps = true
             } finally {
                 prefs.suppressOrganicForImport = false
                 prefs.suppressNotifications = false
-                prefs.markBackfillDone()
+                // Best-effort steps are re-seeded by live flows, so only a failed core step (or
+                // cancellation) keeps the version unrecorded.
+                if (ranAllSteps && coreStepsOk) {
+                    prefs.markBackfillDone()
+                } else {
+                    logcat(LogPriority.WARN) { "Achievement backfill incomplete, will retry on next launch" }
+                }
             }
         }
     }
 
-    private suspend fun step(name: String, block: suspend () -> Unit) {
-        try {
+    /**
+     * Runs one import step and reports whether it succeeded. Cancellation is rethrown: an
+     * interrupted pass did not finish and must not be recorded as complete.
+     */
+    private suspend fun step(name: String, block: suspend () -> Unit): Boolean {
+        return try {
             block()
+            true
+        } catch (cancellation: CancellationException) {
+            throw cancellation
         } catch (throwable: Throwable) {
             logcat(LogPriority.ERROR, throwable) { "Achievement backfill step failed: $name" }
+            false
         }
     }
 
