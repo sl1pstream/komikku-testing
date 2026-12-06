@@ -175,7 +175,10 @@ class AchievementManager(
     fun syncMangaFinished(completed: List<Pair<Long, Long>>) {
         if (!prefs.achievementsEnabled().get()) return
         val distinct = completed.distinctBy { it.first }
-        distinct.forEach { (mangaId, _) -> prefs.claimFinishedManga(mangaId) }
+        // Tracker status is the authority for this counter, so the import replaces what earlier
+        // versions recorded instead of adding to it: read-to-end reports used to inflate the
+        // count, and those claims must not survive either.
+        prefs.replaceFinishedManga(distinct.map { it.first })
         prefs.setMangaFinishedCount(distinct.size.toLong())
         val unlocked = mutableListOf<String>()
         finishThresholds(distinct.size.toLong(), unlocked)
