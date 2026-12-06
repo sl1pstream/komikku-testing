@@ -95,7 +95,7 @@ abstract class BaseTracker(
         }
         updateRemote(track)
         if (!wasCompleted && track.status == getCompletionStatus()) {
-            achievementManager.onMangaCompleted(track.manga_id, track.total_chapters)
+            achievementManager.onMangaCompletedByTracker(track.manga_id, track.total_chapters)
         }
     }
 
@@ -123,7 +123,7 @@ abstract class BaseTracker(
         // Only report on a real transition into the completed status, so a re-read of an
         // already completed series does not re-fire the completion tiers.
         if (!wasCompleted && track.status == getCompletionStatus()) {
-            achievementManager.onMangaCompleted(track.manga_id, track.total_chapters)
+            achievementManager.onMangaCompletedByTracker(track.manga_id, track.total_chapters)
         }
         // KMK <--
         updateRemote(track)
