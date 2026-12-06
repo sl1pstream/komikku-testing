@@ -64,7 +64,6 @@ object SettingsAchievementsScreen : SearchableSettings {
             getHeader(),
             getGeneralGroup(),
             getGoalGroup(),
-            getCompletionNoteGroup(),
             getAchievementsGridGroup(),
         )
     }
@@ -236,6 +235,7 @@ object SettingsAchievementsScreen : SearchableSettings {
         return Preference.PreferenceGroup(
             title = stringResource(KMR.strings.achievements_goal_section),
             preferenceItems = persistentListOf(
+                infoTextPreference(stringResource(KMR.strings.achievements_goal_period_info)),
                 Preference.PreferenceItem.CustomPreference(
                     title = "",
                     content = {
@@ -301,7 +301,7 @@ object SettingsAchievementsScreen : SearchableSettings {
      * silent import of tracker statuses rather than from chapters read on the device.
      */
     @Composable
-    private fun getCompletionNoteGroup(): Preference.PreferenceGroup {
+    private fun getCompletionNotePreference(): Preference.PreferenceItem.CustomPreference? {
         val completionBadgeTitles = listOf(
             "first_manga_finished",
             "five_manga_finished",
@@ -309,15 +309,28 @@ object SettingsAchievementsScreen : SearchableSettings {
             "twenty_manga_finished",
             "fifty_manga_finished",
         ).mapNotNull { Achievements.forId(it)?.title }
+        if (completionBadgeTitles.isEmpty()) return null
         val note = stringResource(
             KMR.strings.achievements_completion_badges_note,
             completionBadgeTitles.map { stringResource(it) }.joinToString(", "),
         )
-        return Preference.PreferenceGroup(
+        return infoTextPreference(note)
+    }
+
+    @Composable
+    private fun infoTextPreference(text: String): Preference.PreferenceItem.CustomPreference {
+        return Preference.PreferenceItem.CustomPreference(
             title = "",
-            preferenceItems = persistentListOf(
-                Preference.PreferenceItem.InfoPreference(note),
-            ),
+            content = {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                )
+            },
         )
     }
 
@@ -339,40 +352,42 @@ object SettingsAchievementsScreen : SearchableSettings {
 
         return Preference.PreferenceGroup(
             title = stringResource(KMR.strings.achievements_all_title),
-            preferenceItems = rows.mapIndexed { index, pair ->
-                Preference.PreferenceItem.CustomPreference(
-                    title = "",
-                    content = {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    start = 12.dp,
-                                    end = 12.dp,
-                                    top = if (index == 0) 8.dp else 4.dp,
-                                    bottom = if (index == rows.lastIndex) 8.dp else 4.dp,
-                                ),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            pair.forEach { ach ->
-                                val isUnlocked = ach.id in unlockedSet
-                                val progress = rememberTierProgress(canAnimate && isUnlocked, ach.tier)
-                                Box(modifier = Modifier.weight(1f)) {
-                                    AchievementCardSimple(
-                                        achievement = ach,
-                                        isUnlocked = isUnlocked,
-                                        animationsEnabled = canAnimate,
-                                        progress = progress,
-                                    )
+            preferenceItems = (
+                listOfNotNull(getCompletionNotePreference()) + rows.mapIndexed { index, pair ->
+                    Preference.PreferenceItem.CustomPreference(
+                        title = "",
+                        content = {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        start = 12.dp,
+                                        end = 12.dp,
+                                        top = if (index == 0) 8.dp else 4.dp,
+                                        bottom = if (index == rows.lastIndex) 8.dp else 4.dp,
+                                    ),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                pair.forEach { ach ->
+                                    val isUnlocked = ach.id in unlockedSet
+                                    val progress = rememberTierProgress(canAnimate && isUnlocked, ach.tier)
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        AchievementCardSimple(
+                                            achievement = ach,
+                                            isUnlocked = isUnlocked,
+                                            animationsEnabled = canAnimate,
+                                            progress = progress,
+                                        )
+                                    }
+                                }
+                                if (pair.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
-                            if (pair.size == 1) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    },
-                )
-            }.toImmutableList(),
+                        },
+                    )
+                }
+                ).toImmutableList(),
         )
     }
 
