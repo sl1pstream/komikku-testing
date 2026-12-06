@@ -291,6 +291,10 @@
     <string name="achievements_goal_target">Chapters per period</string>
     <string name="achievements_goal_progress">Progress: %1$d/%2$d</string>
     <string name="achievements_goal_reached">Goal reached! %1$d chapters this %2$s.</string>
+    <string name="achievements_completion_badges_note">Completion badges (%1$s) only count titles marked Completed on a connected tracker; titles finished locally are not counted.</string>
+    <string name="achievements_toast_summary">%1$d achievements unlocked: %2$s</string>
+    <string name="achievements_toast_summary_more">%1$d achievements unlocked: %2$s +%3$d more</string>
+    <string name="achievements_toast_secret_prefix">Secret Unlocked!</string>
     <string name="achievement_secret_title">???</string>
     <string name="achievement_secret_description">A hidden achievement.</string>
     <string name="achievement_first_chapter_title">First Steps</string>
