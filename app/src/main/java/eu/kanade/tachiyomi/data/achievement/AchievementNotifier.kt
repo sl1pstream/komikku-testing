@@ -89,13 +89,13 @@ class AchievementNotifier(
     private fun summaryText(valid: List<Achievement>): String {
         val shown = valid.take(SUMMARY_SHOWN)
         val remaining = valid.size - shown.size
-        return buildString {
-            append("\uD83C\uDFC6  ")
-            append(valid.size)
-            append(" achievements unlocked: ")
-            append(shown.joinToString(", ") { context.stringResource(it.title) })
-            if (remaining > 0) append(" +$remaining more")
+        val titles = shown.map { context.stringResource(it.title) }.joinToString(", ")
+        val text = if (remaining > 0) {
+            context.stringResource(KMR.strings.achievements_toast_summary_more, valid.size, titles, remaining)
+        } else {
+            context.stringResource(KMR.strings.achievements_toast_summary, valid.size, titles)
         }
+        return "\uD83C\uDFC6  $text"
     }
 
     private fun showToast(ach: Achievement) {
@@ -106,7 +106,11 @@ class AchievementNotifier(
         } else {
             desc
         }
-        val secretPrefix = if (ach.isSecret) "Secret Unlocked! " else ""
+        val secretPrefix = if (ach.isSecret) {
+            context.stringResource(KMR.strings.achievements_toast_secret_prefix) + " "
+        } else {
+            ""
+        }
         val msg = "${ach.icon}  $secretPrefix$title \u2014 $shortDesc"
         runCatching { themedToastContext().toast(msg, duration = Toast.LENGTH_LONG) }
     }
