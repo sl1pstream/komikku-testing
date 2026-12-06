@@ -18,7 +18,7 @@ class AchievementPreferences(
          * Version of the silent import whose results are currently baked into the progress
          * values. Bump it whenever the backfill logic changes so existing installs re-run it.
          */
-        const val ACHIEVEMENT_BACKFILL_VERSION = 4L
+        const val ACHIEVEMENT_BACKFILL_VERSION = 5L
     }
 
     fun achievementsEnabled() = preferenceStore.getBoolean("pref_achievements_enabled", true)
@@ -174,6 +174,18 @@ class AchievementPreferences(
         ids += mangaId
         finishedMangaIds().set(ids.sorted().takeLast(MAX_FINISHED_MANGA_IDS).joinToString(","))
         return true
+    }
+
+    /**
+     * Replaces the claimed set with [mangaIds]. The import re-derives completions from tracker
+     * status, so claims left by older builds (which credited read-to-end titles) must be
+     * dropped rather than merged: a stale claim would swallow the tracker report for a title
+     * the recount no longer credits.
+     */
+    @Synchronized
+    fun replaceFinishedManga(mangaIds: Collection<Long>) {
+        val ids = mangaIds.filter { it > 0L }.distinct().sorted().takeLast(MAX_FINISHED_MANGA_IDS)
+        finishedMangaIds().set(ids.joinToString(","))
     }
 
     @Synchronized
