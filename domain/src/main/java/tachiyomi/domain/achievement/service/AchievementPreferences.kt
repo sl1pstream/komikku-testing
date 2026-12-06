@@ -9,6 +9,9 @@ class AchievementPreferences(
 ) {
     private companion object {
         const val MAX_UNLOCKED = 300
+
+        /** Bound on remembered completions; high enough that real libraries never evict one. */
+        const val MAX_FINISHED_MANGA_IDS = 5_000
         const val MAX_COUNTER = 10_000_000L
 
         /**
@@ -169,7 +172,7 @@ class AchievementPreferences(
         val ids = readIds(finishedMangaIds().get()).toMutableList()
         if (mangaId in ids) return false
         ids += mangaId
-        finishedMangaIds().set(ids.takeLast(500).joinToString(","))
+        finishedMangaIds().set(ids.sorted().takeLast(MAX_FINISHED_MANGA_IDS).joinToString(","))
         return true
     }
 
