@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.manga
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,6 +45,8 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.core.util.ifSourcesLoaded
 import eu.kanade.domain.manga.model.hasCustomCover
 import eu.kanade.domain.manga.model.toSManga
+import eu.kanade.domain.share.service.ShareCardPreferences // KMK --> // KMK <--
+import eu.kanade.domain.ui.UiPreferences // KMK --> // KMK <--
 import eu.kanade.presentation.browse.components.BulkFavoriteDialogs
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.components.NavigatorAdaptiveSheet
@@ -58,12 +61,14 @@ import eu.kanade.presentation.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.manga.components.SetIntervalDialog
 import eu.kanade.presentation.more.settings.screen.SettingsEhScreen
 import eu.kanade.presentation.theme.TachiyomiTheme
+import eu.kanade.presentation.theme.getCardSurfaceColors // KMK --> // KMK <--
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.isLocalOrStub
+import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.BulkFavoriteScreenModel
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionsScreen
@@ -80,9 +85,11 @@ import eu.kanade.tachiyomi.ui.manga.track.TrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
+import eu.kanade.tachiyomi.util.share.ShareCard
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
+import exh.log.xLogE
 import exh.pagepreview.PagePreviewScreen
 import exh.recs.RecommendsScreen
 import exh.source.ExhPreferences
@@ -107,9 +114,11 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchUI
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withNonCancellableContext
+import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.asMangaCover // KMK --> // KMK <--
 import tachiyomi.domain.source.interactor.GetRemoteManga
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.domain.source.service.SourceManager
@@ -230,6 +239,9 @@ class MangaScreen(
     ) {
         // KMK <--
         val haptic = LocalHapticFeedback.current
+        val appAccentColor = MaterialTheme.colorScheme.primary.toArgb()
+        val appSurfaceColor = MaterialTheme.colorScheme.surface.toArgb()
+        val appTextColor = MaterialTheme.colorScheme.onSurface.toArgb()
         val isHttpSource = remember { successState.source is HttpSource }
 
         LaunchedEffect(successState.manga, screenModel.source) {
@@ -358,6 +370,38 @@ class MangaScreen(
                     // KMK <--
                 }
             }.takeIf { isHttpSource },
+            // KMK -->
+            onShareCardClicked = {
+                scope.launchIO {
+                    val showScore = Injekt.get<ShareCardPreferences>().showScore().get()
+                    val score = if (showScore) screenModel.getTopTrackerScore() else null
+                    runCatching {
+                        shareMangaCard(context, successState, score, appAccentColor, appSurfaceColor, appTextColor)
+                    }
+                        .onFailure {
+                            xLogE("Failed to share manga card", it)
+                            withUIContext {
+                                context.toast(context.stringResource(KMR.strings.share_card_error))
+                            }
+                        }
+                }
+            },
+            onDownloadCardClicked = {
+                scope.launchIO {
+                    val showScore = Injekt.get<ShareCardPreferences>().showScore().get()
+                    val score = if (showScore) screenModel.getTopTrackerScore() else null
+                    runCatching {
+                        downloadMangaCard(context, successState, score, appAccentColor, appSurfaceColor, appTextColor)
+                    }
+                        .onFailure {
+                            xLogE("Failed to save manga card", it)
+                            withUIContext {
+                                context.toast(context.stringResource(KMR.strings.share_card_error))
+                            }
+                        }
+                }
+            },
+            // KMK <--
             onDownloadActionClicked = screenModel::runDownloadAction.takeIf { !successState.source.isLocalOrStub() },
             onEditCategoryClicked = screenModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
             onEditFetchIntervalClicked = screenModel::showSetFetchIntervalDialog.takeIf {
@@ -700,6 +744,98 @@ class MangaScreen(
             context.toast(e.message)
         }
     }
+
+    // KMK -->
+    private suspend fun generateShareCard(
+        context: Context,
+        state: MangaScreenModel.State.Success,
+        score: Double?,
+        appAccentColor: Int,
+        appSurfaceColor: Int,
+        appTextColor: Int,
+    ): Bitmap {
+        val manga = state.manga
+        val shareCardPreferences = Injekt.get<ShareCardPreferences>()
+        val useCoverColor = shareCardPreferences.cardColorSource().get() == ShareCardPreferences.COLOR_COVER
+        val coverColor = manga.asMangaCover().dominantCoverColors?.first ?: state.seedColor?.toArgb()
+        val accentColor = if (useCoverColor && coverColor != null) coverColor else appAccentColor
+        val appTheme = Injekt.get<UiPreferences>().appTheme.get()
+        val pureBlack = 0xFF000000.toInt()
+        val (backgroundColor, textColor) = when (shareCardPreferences.cardBackground().get()) {
+            ShareCardPreferences.BG_AMOLED ->
+                pureBlack to getCardSurfaceColors(context, appTheme, isDark = true, isAmoled = true).second
+            ShareCardPreferences.BG_GRAY ->
+                getCardSurfaceColors(context, appTheme, isDark = true, isAmoled = false)
+            else ->
+                (if (appSurfaceColor == pureBlack) pureBlack else appSurfaceColor) to appTextColor
+        }
+        val statusRes = when (manga.status) {
+            SManga.COMPLETED.toLong() -> MR.strings.completed
+            SManga.LICENSED.toLong() -> MR.strings.licensed
+            SManga.PUBLISHING_FINISHED.toLong() -> MR.strings.publishing_finished
+            SManga.CANCELLED.toLong() -> MR.strings.cancelled
+            SManga.ON_HIATUS.toLong() -> MR.strings.on_hiatus
+            SManga.ONGOING.toLong() -> MR.strings.ongoing
+            else -> MR.strings.unknown
+        }
+        return ShareCard.generate(
+            context,
+            ShareCard.Data(
+                title = manga.title,
+                description = manga.description?.takeIf { it.isNotBlank() },
+                author = manga.author?.takeIf { it.isNotBlank() }
+                    ?: manga.artist?.takeIf { it.isNotBlank() },
+                source = state.source.name.takeIf { it.isNotBlank() },
+                status = context.stringResource(statusRes),
+                coverModel = manga,
+                chaptersRead = state.chapters.count { it.chapter.read },
+                chaptersTotal = state.chapters.size,
+                score = score,
+                showProgress = shareCardPreferences.showProgress().get(),
+                showAuthors = shareCardPreferences.showAuthors().get(),
+                showStatus = shareCardPreferences.showStatus().get(),
+                showSource = shareCardPreferences.showSource().get(),
+                showFooter = shareCardPreferences.showFooter().get(),
+                accentColor = accentColor,
+                backgroundColor = backgroundColor,
+                textColor = textColor,
+                invertAccentIfClose = useCoverColor,
+            ),
+        )
+    }
+
+    private suspend fun shareMangaCard(
+        context: Context,
+        state: MangaScreenModel.State.Success,
+        score: Double?,
+        appAccentColor: Int,
+        appSurfaceColor: Int,
+        appTextColor: Int,
+    ) {
+        val card = generateShareCard(context, state, score, appAccentColor, appSurfaceColor, appTextColor)
+        ShareCard.share(
+            context,
+            card,
+            "manga_${state.manga.id}",
+            getMangaUrl(state.manga, state.source),
+        )
+    }
+
+    private suspend fun downloadMangaCard(
+        context: Context,
+        state: MangaScreenModel.State.Success,
+        score: Double?,
+        appAccentColor: Int,
+        appSurfaceColor: Int,
+        appTextColor: Int,
+    ) {
+        val card = generateShareCard(context, state, score, appAccentColor, appSurfaceColor, appTextColor)
+        ShareCard.save(context, card, "manga_${state.manga.id}")
+        withUIContext {
+            context.toast(context.stringResource(MR.strings.picture_saved))
+        }
+    }
+    // KMK <--
 
     /**
      * Perform a search using the provided query.

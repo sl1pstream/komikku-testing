@@ -1,6 +1,7 @@
 package eu.kanade.presentation.more.settings.widget
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column // KMK --> // KMK <--
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,6 +36,9 @@ fun <T> ListPreferenceWidget(
     icon: ImageVector?,
     entries: Map<out T, String>,
     onValueChange: (T) -> Unit,
+    // KMK -->
+    footer: String? = null,
+    // KMK <--
 ) {
     var isDialogShown by remember { mutableStateOf(false) }
 
@@ -50,25 +54,37 @@ fun <T> ListPreferenceWidget(
             onDismissRequest = { isDialogShown = false },
             title = { Text(text = title) },
             text = {
-                Box {
-                    val state = rememberLazyListState()
-                    ScrollbarLazyColumn(state = state) {
-                        entries.forEach { current ->
-                            val isSelected = value == current.key
-                            item {
-                                DialogRow(
-                                    label = current.value,
-                                    isSelected = isSelected,
-                                    onSelected = {
-                                        onValueChange(current.key!!)
-                                        isDialogShown = false
-                                    },
-                                )
+                Column {
+                    Box {
+                        val state = rememberLazyListState()
+                        ScrollbarLazyColumn(state = state) {
+                            entries.forEach { current ->
+                                val isSelected = value == current.key
+                                item {
+                                    DialogRow(
+                                        label = current.value,
+                                        isSelected = isSelected,
+                                        onSelected = {
+                                            onValueChange(current.key!!)
+                                            isDialogShown = false
+                                        },
+                                    )
+                                }
                             }
                         }
+                        if (state.canScrollBackward) HorizontalDivider(modifier = Modifier.align(Alignment.TopCenter))
+                        if (state.canScrollForward) HorizontalDivider(modifier = Modifier.align(Alignment.BottomCenter))
                     }
-                    if (state.canScrollBackward) HorizontalDivider(modifier = Modifier.align(Alignment.TopCenter))
-                    if (state.canScrollForward) HorizontalDivider(modifier = Modifier.align(Alignment.BottomCenter))
+                    // KMK -->
+                    footer?.let { note ->
+                        Text(
+                            text = note,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    // KMK <--
                 }
             },
             confirmButton = {
