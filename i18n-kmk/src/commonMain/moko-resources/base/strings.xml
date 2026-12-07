@@ -471,4 +471,5 @@
     <!-- KMK -> -->
     <string name="tracker_status_considering">Considering</string>
     <!-- KMK <- -->
+    <string name="pref_storage_location_info_covers">Used for automatic backups, chapter downloads, custom covers, and local source.</string>
 </resources>
