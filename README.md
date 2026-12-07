@@ -16,7 +16,7 @@ single installable APK, so they can be tested together before any of them is mer
 | Item | Value |
 | --- | --- |
 | Latest merge | `e78bca0931` — *Merge branch 'feat/covers-in-storage-dir' into integration/search-trackers*; `master` was merged first at `3b0a0b632a`, and all currently existing `feat/*` and `fix/*` branches are merged; no rebrand branch is included |
-| Branch state | Local history only, not pushed; `master` and all nine `feat/*`/`fix/*` branches merged; no rebrand branches included |
+| Branch state | Pushed to `origin`, together with `master` and all nine `feat/*`/`fix/*` branches; everything is merged here; no rebrand branches included |
 | Base | `master` at `a4e8a62831`, synced with upstream `komikku-app/komikku`; `master` was merged here as `3b0a0b632a` |
 | Branches | Every currently existing local `feat/*`, `feature/*` and `fix/*` branch was rebased onto `master` `a4e8a62831` before being merged here; `backup/*`, removed rebrand branches, and remote-only branches excluded |
 | Search | Upstream global-search fixes are in `master`; the fork's `fix/global-search-resilience` is included, with the per-source deadline started after the request acquires a permit and a localized timeout message |
@@ -130,7 +130,7 @@ git merge origin/feat/comick-tracker
 # resolve TrackerManager.kt, TrackLoginActivity.kt, SettingsTrackingScreen.kt,
 # TrackPreferences.kt and strings.xml
 git merge origin/feat/local-tracker
-git merge feat/covers-in-storage-dir
+git merge origin/feat/covers-in-storage-dir
 ```
 
 ### Case C — only a subset is wanted
@@ -190,8 +190,8 @@ git diff --stat master HEAD
 ## Rules of thumb
 
 - Merge branches **into** this branch; never the other way around.
-- Keep this branch local or clearly marked if pushed — it is a build artifact, not a
-  contribution.
+- Treat it as a build artifact, not a contribution. It is pushed to `origin` and labelled
+  as a personal build branch; never open it as a pull request.
 - Regenerate it whenever a constituent branch changes, then rebuild and retest.
 - Build and sign the `releaseTest` APKs after every rebuild; keep the `-unsigned` outputs and
   write the signed copies as `-signed`.
