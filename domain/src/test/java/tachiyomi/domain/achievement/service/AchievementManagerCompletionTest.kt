@@ -56,6 +56,18 @@ class AchievementManagerCompletionTest {
         prefs.mangaFinishedCount().get() shouldBe 1L
     }
 
+    // KMK -->
+    @Test
+    fun `a reread can count the title again after its tracker status is reopened`() {
+        manager.onMangaCompletedByTracker(mangaId = 42L, totalChapters = 250L)
+
+        manager.onMangaReopened(mangaId = 42L)
+        manager.onMangaCompletedByTracker(mangaId = 42L, totalChapters = 250L)
+
+        prefs.mangaFinishedCount().get() shouldBe 2L
+    }
+    // KMK <--
+
     @Test
     fun `the import re-derives the counter and the claims from tracker status`() {
         // What an older build left behind after counting read-to-end titles.

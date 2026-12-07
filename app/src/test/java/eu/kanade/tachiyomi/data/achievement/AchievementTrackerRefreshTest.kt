@@ -66,11 +66,32 @@ class AchievementTrackerRefreshTest {
         verify { prefs.suppressNotifications = false }
     }
 
+    // KMK -->
+    @Test
+    fun `a failed core import step is not marked done when tracker sync succeeds`() = runTest {
+        val prefs = mockk<AchievementPreferences>(relaxed = true)
+        val manager = mockk<AchievementManager>(relaxed = true)
+        val mangaRepository = mockk<MangaRepository>(relaxed = true) {
+            coEvery { getFavorites() } throws IllegalStateException("library read failed")
+        }
+
+        backfill(
+            manager = manager,
+            prefs = prefs,
+            mangaRepository = mangaRepository,
+        ).run()
+
+        verify(exactly = 1) { manager.syncMangaFinished(emptyList()) }
+        verify(exactly = 0) { prefs.markBackfillDone(any()) }
+    }
+    // KMK <--
+
     private fun backfill(
         manager: AchievementManager,
         prefs: AchievementPreferences = mockk(relaxed = true) {
             every { achievementsEnabled() } returns enabledPreference()
         },
+        mangaRepository: MangaRepository = mockk(relaxed = true),
         trackRepository: TrackRepository = mockk(relaxed = true) {
             coEvery { getTracks() } returns emptyList()
         },
@@ -80,7 +101,7 @@ class AchievementTrackerRefreshTest {
     ) = AchievementBackfill(
         prefs = prefs,
         manager = manager,
-        mangaRepository = mockk<MangaRepository>(relaxed = true),
+        mangaRepository = mangaRepository,
         chapterRepository = mockk<ChapterRepository>(relaxed = true),
         historyRepository = mockk<HistoryRepository>(relaxed = true),
         downloadCache = mockk<DownloadCache>(relaxed = true),

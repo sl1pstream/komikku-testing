@@ -15,10 +15,11 @@ single installable APK, so they can be tested together before any of them is mer
 
 | Item | Value |
 | --- | --- |
-| Latest merge | `e78bca0931` — *Merge branch 'feat/covers-in-storage-dir' into integration/search-trackers*; `master` was merged first at `3b0a0b632a`, and all currently existing `feat/*` and `fix/*` branches are merged; no rebrand branch is included |
-| Branch state | Pushed to `origin`, together with `master` and all nine `feat/*`/`fix/*` branches; everything is merged here; no rebrand branches included |
+| Latest merge | `e78bca0931` — *Merge branch 'feat/covers-in-storage-dir' into integration/search-trackers*; `master` was merged first at `3b0a0b632a`; all currently existing `feat/*`, `feature/*`, `fix/*`, and optional `feat/rebrand` branches are checked; `feat/rebrand` is absent |
+| Local additions | Uncommitted `feat/achievements` tracker completion/reopened fixes applied on integration only; source feature branch untouched |
+| Branch state | Local rebuild; unpushed; no other branches edited; `backup/*` excluded |
 | Base | `master` at `a4e8a62831`, synced with upstream `komikku-app/komikku`; `master` was merged here as `3b0a0b632a` |
-| Branches | Every currently existing local `feat/*`, `feature/*` and `fix/*` branch was rebased onto `master` `a4e8a62831` before being merged here; `backup/*`, removed rebrand branches, and remote-only branches excluded |
+| Branches | Every currently existing local `feat/*`, `feature/*`, `fix/*`, and optional `feat/rebrand` branch merged here; `feat/rebrand`, when present, would merge first; `backup/*` and remote-only branches excluded |
 | Search | Upstream global-search fixes are in `master`; the fork's `fix/global-search-resilience` is included, with the per-source deadline started after the request acquires a permit and a localized timeout message |
 | Trackers | Comick, MangaBaka and Local registered; user-configurable tracker order included |
 | Share cards | Rich image share cards included, with Settings > Appearance > Share card options |
