@@ -15,10 +15,10 @@ single installable APK, so they can be tested together before any of them is mer
 
 | Item | Value |
 | --- | --- |
-| Latest merge | `cb07a85267` — *Merge branch 'feat/covers-in-storage-dir' into integration/search-trackers*; all other currently existing `feat/*`, `feature/*` and `fix/*` branches are merged; no rebrand branch is included |
-| Branch state | Local history rebuilt; not pushed; no checker artifacts or rebrand branches remain |
-| Base | `master` at `75966120e7`, synced with upstream `komikku-app/komikku`; `master` was used as the rebuild base but not merged as a separate commit |
-| Branches | Every currently existing local `feat/*`, `feature/*` and `fix/*` branch rebased onto `master` `75966120e7` before being merged here; `backup/*`, removed rebrand branches, and remote-only branches excluded |
+| Latest merge | `e78bca0931` — *Merge branch 'feat/covers-in-storage-dir' into integration/search-trackers*; `master` was merged first at `3b0a0b632a`, and all currently existing `feat/*` and `fix/*` branches are merged; no rebrand branch is included |
+| Branch state | Local history only, not pushed; `master` and all nine `feat/*`/`fix/*` branches merged; no rebrand branches included |
+| Base | `master` at `a4e8a62831`, synced with upstream `komikku-app/komikku`; `master` was merged here as `3b0a0b632a` |
+| Branches | Every currently existing local `feat/*`, `feature/*` and `fix/*` branch was rebased onto `master` `a4e8a62831` before being merged here; `backup/*`, removed rebrand branches, and remote-only branches excluded |
 | Search | Upstream global-search fixes are in `master`; the fork's `fix/global-search-resilience` is included, with the per-source deadline started after the request acquires a permit and a localized timeout message |
 | Trackers | Comick, MangaBaka and Local registered; user-configurable tracker order included |
 | Share cards | Rich image share cards included, with Settings > Appearance > Share card options |
@@ -48,7 +48,7 @@ branch and update this section if it drifts.
 Conceptually the branch is just:
 
 ```
-master  (upstream, 75966120e7)
+master  (upstream, a4e8a62831)
   ├─ merge feat/achievements
   ├─ merge feat/rich-share-cards
   ├─ merge feat/keep-alive-service
@@ -62,9 +62,9 @@ master  (upstream, 75966120e7)
   └─ docs: integration README
 ```
 
-The branch is a clean rebuild: it was recreated from `master` and the nine feature/fix
-branches were merged fresh, so it carries no earlier integration history. The fork's
-`fix/global-search-resilience` is separate and is not part of upstream `master`.
+The branch's history was last rebuilt from `master` at `75966120e7`; this update merges
+`master` at `a4e8a62831` and the rebased feature/fix branches on top of that history. The
+fork's `fix/global-search-resilience` is separate and is not part of upstream `master`.
 
 ## Why this branch exists
 
