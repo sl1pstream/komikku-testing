@@ -100,16 +100,18 @@ Three jobs, none of which the feature branches can do on their own:
 
 ## Updating it
 
-### Case A — a feature branch gained commits
+### Case A — `master` or a feature branch gained commits
 
 ```bash
 git fetch origin
 git checkout integration/search-trackers
-git merge origin/feat/comick-tracker         # the branch that changed
+git merge origin/master                      # when master changed
+git merge origin/feat/comick-tracker         # when this feature changed
 ./gradlew assembleReleaseTest
 ```
 
-Do not merge `master` here. Rebase/update feature branches on `master` separately.
+Rebase/update feature branches on `master` separately when that is desired; it is not required
+for this integration-only merge.
 
 This normally auto-merges, because the earlier conflict resolutions are already part of this
 branch's history. If the tracker files conflict again, resolve them the same way: keep every
@@ -191,8 +193,8 @@ git diff --stat master HEAD
 ## Rules of thumb
 
 - Merge branches **into** this branch; never the other way around.
-- Treat it as a build artifact, not a contribution. It is pushed to `origin` and labelled
-  as a personal build branch; never open it as a pull request.
+- Treat it as a build artifact, not a contribution. Push it to `origin` only when requested;
+  it is a personal build branch, never a pull request.
 - Regenerate it whenever a constituent branch changes, then rebuild and retest.
 - Build and sign the `releaseTest` APKs after every rebuild; keep the `-unsigned` outputs and
   write the signed copies as `-signed`.
