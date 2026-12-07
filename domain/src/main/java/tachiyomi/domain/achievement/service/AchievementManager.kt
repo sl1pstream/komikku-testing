@@ -68,6 +68,13 @@ class AchievementManager(
         notifyIfNeeded(unlocked)
     }
 
+    // KMK -->
+    @Synchronized
+    fun onMangaReopened(mangaId: Long) {
+        prefs.clearFinishedManga(mangaId)
+    }
+    // KMK <--
+
     /**
      * The reader reached the last chapter. Length milestones are about how long a series is,
      * which the chapter list already knows, so they may be awarded without a tracker; the
