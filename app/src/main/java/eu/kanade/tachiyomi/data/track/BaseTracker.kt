@@ -93,10 +93,14 @@ abstract class BaseTracker(
         if (track.status == getCompletionStatus() && track.total_chapters != 0L) {
             track.last_chapter_read = track.total_chapters.toDouble()
         }
-        updateRemote(track)
-        if (!wasCompleted && track.status == getCompletionStatus()) {
+        // KMK -->
+        if (!updateRemote(track)) return
+        if (wasCompleted && track.status != getCompletionStatus()) {
+            achievementManager.onMangaReopened(track.manga_id)
+        } else if (!wasCompleted && track.status == getCompletionStatus()) {
             achievementManager.onMangaCompletedByTracker(track.manga_id, track.total_chapters)
         }
+        // KMK <--
     }
 
     override suspend fun setRemoteLastChapterRead(track: Track, chapterNumber: Int): /* KMK --> */ Track /* KMK <-- */ {
@@ -120,13 +124,12 @@ abstract class BaseTracker(
             track.finished_reading_date = System.currentTimeMillis()
         }
         // KMK -->
-        // Only report on a real transition into the completed status, so a re-read of an
-        // already completed series does not re-fire the completion tiers.
-        if (!wasCompleted && track.status == getCompletionStatus()) {
+        val updated = updateRemote(track)
+        // Only report a successful transition into the completed status.
+        if (updated && !wasCompleted && track.status == getCompletionStatus()) {
             achievementManager.onMangaCompletedByTracker(track.manga_id, track.total_chapters)
         }
         // KMK <--
-        updateRemote(track)
         // KMK -->
         return track
         // KMK <--
@@ -163,12 +166,14 @@ abstract class BaseTracker(
     }
     // SY <--
 
-    private suspend fun updateRemote(track: Track): Unit = withIOContext {
+    // KMK -->
+    private suspend fun updateRemote(track: Track): Boolean = withIOContext {
         try {
             update(track)
             track.toDomainTrack(idRequired = false)?.let {
                 insertTrack.await(it)
             }
+            true
             // KMK -->
             // Throwable, not Exception: Komga and Suwayomi update through the extension (its client, its headers),
             // where an Error (TODO(), a class missing from the app) would crash the app when editing the track
@@ -176,6 +181,8 @@ abstract class BaseTracker(
             // KMK <--
             logcat(LogPriority.ERROR, e) { "Failed to update remote track data id=$id" }
             withUIContext { Injekt.get<Application>().toast(e.message) }
+            false
         }
     }
+    // KMK <--
 }

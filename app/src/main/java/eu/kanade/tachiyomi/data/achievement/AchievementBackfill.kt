@@ -57,9 +57,11 @@ class AchievementBackfill(
                 coreStepsOk = step("organic chapters") {
                     manager.syncOrganicChapters(chapterRepository.getReadCount())
                 } && coreStepsOk
+                // KMK -->
                 coreStepsOk = step("completed manga") {
                     syncTrackers()
-                }
+                } && coreStepsOk
+                // KMK <--
                 step("downloads") {
                     // Wait for DownloadCache's disk index load and any startup renewal to
                     // complete so we don't read an empty map and lock in 0.
