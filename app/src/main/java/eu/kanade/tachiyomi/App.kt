@@ -163,12 +163,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         setupNotificationChannels()
 
-        // KMK -->
-        if (basePreferences.keepAlive.get()) {
-            KeepAliveService.start(this)
-        }
-        // KMK <--
-
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 
         val scope = ProcessLifecycleOwner.get().lifecycleScope
@@ -309,6 +303,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     override fun onStart(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStart()
+
+        // KMK -->
+        if (basePreferences.keepAlive.get()) {
+            KeepAliveService.start(applicationContext)
+        }
+        // KMK <--
 
         val syncPreferences: SyncPreferences = Injekt.get()
         val syncTriggerOpt = syncPreferences.getSyncTriggerOptions()
