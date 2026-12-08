@@ -15,9 +15,9 @@ single installable APK, so they can be tested together before any of them is mer
 
 | Item | Value |
 | --- | --- |
-| Latest merge | `52a6f3ba4` — *Merge branch 'feat/achievements' into integration/search-trackers*; `feat/achievements` `26e006b1f` preserves chapter-goal counts above target; all currently existing `feat/*`, `feature/*`, `fix/*`, and optional `feat/rebrand` branches are checked; `feat/rebrand` is absent; `master` remains merged at `3b0a0b632a` |
-| Local additions | `feat/achievements` tracker completion/reopened fixes `a5fd170f20` + chapter-goal overflow display `26e006b1f`; local `feat/keep-alive-service` startup adjustment `b6ea06d21`; original checkouts left unchanged |
-| Branch state | Local rebuild; latest changes unpushed; `backup/*`, removed rebrand/checker, and remote-only branches excluded |
+| Latest merge | `34ff4e40a` — *Merge branch 'feat/keep-alive-service' into integration/search-trackers*; `feat/achievements` `26e006b1f` preserves chapter-goal counts above target; all currently existing `feat/*`, `feature/*`, `fix/*`, and optional `feat/rebrand` branches are checked; `feat/rebrand` is absent; `master` remains merged at `3b0a0b632a` |
+| Local additions | `feat/achievements` tracker completion/reopened fixes `a5fd170f20` + chapter-goal overflow display `26e006b1f`; `feat/keep-alive-service` startup adjustment `5682d803c`, integration copy `b6ea06d21`; source feature checkout committed separately |
+| Branch state | Pushed to origin; all local non-backup branches synced; `backup/*`, removed rebrand/checker, and remote-only branches excluded |
 | Base | `master` at `a4e8a62831`, synced with upstream `komikku-app/komikku`; `master` was merged here as `3b0a0b632a` |
 | Branches | Every currently existing local `feat/*`, `feature/*`, `fix/*`, and optional `feat/rebrand` branch merged here; `feat/rebrand`, when present, would merge first; `backup/*` and remote-only branches excluded |
 | Search | Upstream global-search fixes are in `master`; the fork's `fix/global-search-resilience` is included, with the per-source deadline started after the request acquires a permit and a localized timeout message |
