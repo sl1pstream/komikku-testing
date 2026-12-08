@@ -15,8 +15,8 @@ single installable APK, so they can be tested together before any of them is mer
 
 | Item | Value |
 | --- | --- |
-| Latest merge | `c258b4bb3` — *Merge branch 'feat/achievements' into integration/search-trackers*; all currently existing `feat/*`, `feature/*`, `fix/*`, and optional `feat/rebrand` branches are checked; `feat/rebrand` is absent; `master` remains merged at `3b0a0b632a` |
-| Local additions | `feat/achievements` tracker completion/reopened fixes committed as `a5fd170f20`; local `feat/keep-alive-service` startup adjustment applied on integration only; source feature checkout left unchanged |
+| Latest merge | `52a6f3ba4` — *Merge branch 'feat/achievements' into integration/search-trackers*; `feat/achievements` `26e006b1f` preserves chapter-goal counts above target; all currently existing `feat/*`, `feature/*`, `fix/*`, and optional `feat/rebrand` branches are checked; `feat/rebrand` is absent; `master` remains merged at `3b0a0b632a` |
+| Local additions | `feat/achievements` tracker completion/reopened fixes `a5fd170f20` + chapter-goal overflow display `26e006b1f`; local `feat/keep-alive-service` startup adjustment `b6ea06d21`; original checkouts left unchanged |
 | Branch state | Local rebuild; latest changes unpushed; `backup/*`, removed rebrand/checker, and remote-only branches excluded |
 | Base | `master` at `a4e8a62831`, synced with upstream `komikku-app/komikku`; `master` was merged here as `3b0a0b632a` |
 | Branches | Every currently existing local `feat/*`, `feature/*`, `fix/*`, and optional `feat/rebrand` branch merged here; `feat/rebrand`, when present, would merge first; `backup/*` and remote-only branches excluded |
@@ -24,7 +24,7 @@ single installable APK, so they can be tested together before any of them is mer
 | Trackers | Comick, MangaBaka and Local registered; user-configurable tracker order included |
 | Share cards | Rich image share cards included, with Settings > Appearance > Share card options |
 | Keep-alive | Opt-in battery-optimization keep-alive foreground service included in Settings > Advanced; starts on application startup when enabled |
-| Achievements | 47-achievement port from Houri, with silent backfill, tier animations, sounds, and a user-configurable chapter goal. Completion badges count titles marked Completed on a connected tracker; length badges count chapters from the library |
+| Achievements | 47-achievement port from Houri, with silent backfill, tier animations, sounds, and a user-configurable chapter goal. Chapter-goal progress shows actual counts above target (e.g. `36/20`); only the bar remains full. Completion badges count titles marked Completed on a connected tracker; length badges count chapters from the library |
 | Covers | Custom covers are mirrored into the storage location's `covers` folder next to `downloads`, so they survive a reinstall or a backup restore when the same folder is reused. Covers already in the cache are migrated on the first start, and writes, hydration and deletion are serialized and atomic |
 | Build | `releaseTest` APKs built and signed from this branch |
 
