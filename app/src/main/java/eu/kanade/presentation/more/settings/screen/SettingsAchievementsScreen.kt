@@ -229,7 +229,9 @@ object SettingsAchievementsScreen : SearchableSettings {
         val periodProgress = if (storedPeriodKey == currentPeriodKey) progress else 0
         val periodLabel = stringResource(period.label)
         val safeTarget = target.coerceIn(ChapterGoalTracker.MIN_TARGET, ChapterGoalTracker.MAX_TARGET)
-        val safeProgress = periodProgress.coerceIn(0, safeTarget)
+        // KMK -->
+        val safeProgress = periodProgress.coerceAtLeast(0)
+        // KMK <--
         val fraction = if (safeTarget <= 0) 0f else (safeProgress.toFloat() / safeTarget).coerceIn(0f, 1f)
 
         return Preference.PreferenceGroup(
