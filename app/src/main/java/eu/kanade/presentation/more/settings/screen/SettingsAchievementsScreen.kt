@@ -310,6 +310,12 @@ object SettingsAchievementsScreen : SearchableSettings {
             "ten_manga_finished",
             "twenty_manga_finished",
             "fifty_manga_finished",
+            // KMK -->
+            "bookworm",
+            "no_life",
+            "please_touch_grass",
+            "i_know_a_good_therapist",
+            // KMK <--
         ).mapNotNull { Achievements.forId(it)?.title }
         if (completionBadgeTitles.isEmpty()) return null
         val note = stringResource(
@@ -485,13 +491,19 @@ object SettingsAchievementsScreen : SearchableSettings {
             AchievementTier.GOLD -> MaterialTheme.colorScheme.primary
             AchievementTier.PLATINUM -> MaterialTheme.colorScheme.primary
             AchievementTier.LEGENDARY -> MaterialTheme.colorScheme.error
+            AchievementTier.EXOTIC -> MaterialTheme.colorScheme.error
             AchievementTier.MYTHIC -> MaterialTheme.colorScheme.error
             AchievementTier.ULTIMATE -> MaterialTheme.colorScheme.error
         }
         val animatedModifier = if (isUnlocked && animationsEnabled) {
             when (achievement.tier) {
-                AchievementTier.GOLD, AchievementTier.PLATINUM, AchievementTier.LEGENDARY, AchievementTier.MYTHIC, AchievementTier.ULTIMATE ->
-                    Modifier.tierAnimatedBackground(achievement.tier, isUnlocked, achievement.isSecret, animationsEnabled, progress)
+                AchievementTier.GOLD,
+                AchievementTier.PLATINUM,
+                AchievementTier.LEGENDARY,
+                AchievementTier.EXOTIC,
+                AchievementTier.MYTHIC,
+                AchievementTier.ULTIMATE,
+                -> Modifier.tierAnimatedBackground(achievement.tier, isUnlocked, achievement.isSecret, animationsEnabled, progress)
                 else -> Modifier
             }
         } else {
