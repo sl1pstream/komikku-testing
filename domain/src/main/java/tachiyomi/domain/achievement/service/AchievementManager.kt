@@ -296,6 +296,12 @@ class AchievementManager(
         if (count >= 10L) tryUnlock("ten_manga_finished", out)
         if (count >= 20L) tryUnlock("twenty_manga_finished", out)
         if (count >= 50L) tryUnlock("fifty_manga_finished", out)
+        // KMK -->
+        if (count >= 100L) tryUnlock("bookworm", out)
+        if (count >= 250L) tryUnlock("no_life", out)
+        if (count >= 500L) tryUnlock("please_touch_grass", out)
+        if (count >= 1000L) tryUnlock("i_know_a_good_therapist", out)
+        // KMK <--
     }
 
     private fun libraryThresholds(count: Long, out: MutableList<String>) {

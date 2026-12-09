@@ -29,7 +29,18 @@ data class Achievement(
     }
 }
 
-enum class AchievementTier { BRONZE, SILVER, GOLD, PLATINUM, LEGENDARY, MYTHIC, ULTIMATE }
+enum class AchievementTier {
+    BRONZE,
+    SILVER,
+    GOLD,
+    PLATINUM,
+    LEGENDARY,
+    // KMK -->
+    EXOTIC,
+    // KMK <--
+    MYTHIC,
+    ULTIMATE,
+}
 
 enum class AchievementCategory { READING, LIBRARY, TRACKER, EXPLORATION }
 
@@ -94,6 +105,18 @@ object Achievements {
             a("ten_manga_finished", KMR.strings.achievement_ten_manga_finished_title, KMR.strings.achievement_ten_manga_finished_desc, AchievementTier.PLATINUM, icon = "\uD83C\uDFC6"),
             a("twenty_manga_finished", KMR.strings.achievement_twenty_manga_finished_title, KMR.strings.achievement_twenty_manga_finished_desc, AchievementTier.PLATINUM, icon = "\uD83C\uDF96"),
             a("fifty_manga_finished", KMR.strings.achievement_fifty_manga_finished_title, KMR.strings.achievement_fifty_manga_finished_desc, AchievementTier.LEGENDARY, icon = "\uD83D\uDC51"),
+            // KMK -->
+            a("bookworm", KMR.strings.achievement_bookworm_title, KMR.strings.achievement_bookworm_desc, AchievementTier.LEGENDARY, icon = "\uD83D\uDCDA"),
+            a("no_life", KMR.strings.achievement_no_life_title, KMR.strings.achievement_no_life_desc, AchievementTier.LEGENDARY, icon = "\uD83D\uDCBB"),
+            a("please_touch_grass", KMR.strings.achievement_please_touch_grass_title, KMR.strings.achievement_please_touch_grass_desc, AchievementTier.LEGENDARY, icon = "\uD83C\uDF31"),
+            a(
+                "i_know_a_good_therapist",
+                KMR.strings.achievement_i_know_a_good_therapist_title,
+                KMR.strings.achievement_i_know_a_good_therapist_desc,
+                AchievementTier.EXOTIC,
+                icon = "\uD83D\uDECB",
+            ),
+            // KMK <--
             a("long_runner", KMR.strings.achievement_long_runner_title, KMR.strings.achievement_long_runner_desc, AchievementTier.GOLD, icon = "\uD83C\uDFD4"),
             a("ultra_long", KMR.strings.achievement_ultra_long_title, KMR.strings.achievement_ultra_long_desc, AchievementTier.MYTHIC, icon = "\uD83D\uDDFB"),
             // Library.

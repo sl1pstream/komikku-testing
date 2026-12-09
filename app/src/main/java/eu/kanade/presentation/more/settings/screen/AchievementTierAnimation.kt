@@ -34,6 +34,9 @@ object AchievementTierAnimation {
             AchievementTier.GOLD -> goldBrush(progress)
             AchievementTier.PLATINUM -> platinumBrush(progress)
             AchievementTier.LEGENDARY -> legendaryBrush(progress)
+            // KMK -->
+            AchievementTier.EXOTIC -> exoticBrush(progress)
+            // KMK <--
             AchievementTier.MYTHIC -> mythicBrush(progress)
             AchievementTier.ULTIMATE -> ultimateBrush(progress)
         }
@@ -66,6 +69,15 @@ object AchievementTierAnimation {
         end = Offset(p * 600f + 500f, 500f),
         tileMode = TileMode.Mirror,
     )
+
+    // KMK -->
+    private fun exoticBrush(p: Float): Brush = Brush.linearGradient(
+        colors = listOf(Color(0xFFFF1744), Color(0xFFFFEA00), Color(0xFF00E5FF), Color(0xFFAA00FF), Color(0xFFFFFFFF)),
+        start = Offset(p * 700f, 0f),
+        end = Offset(p * 700f + 500f, 500f),
+        tileMode = TileMode.Mirror,
+    )
+// KMK <--
 
     private fun mythicBrush(p: Float): Brush = Brush.sweepGradient(
         colors = listOf(Color(0xFF00E5FF), Color(0xFFAA00FF), Color(0xFFFF1744), Color(0xFF00E5FF)),
@@ -105,6 +117,7 @@ private fun tierDuration(tier: AchievementTier): Int = when (tier) {
     AchievementTier.GOLD -> 2800
     AchievementTier.PLATINUM -> 2400
     AchievementTier.LEGENDARY -> 1800
+    AchievementTier.EXOTIC -> 1400
     AchievementTier.MYTHIC -> 1600
     AchievementTier.ULTIMATE -> 1200
     AchievementTier.BRONZE -> 0

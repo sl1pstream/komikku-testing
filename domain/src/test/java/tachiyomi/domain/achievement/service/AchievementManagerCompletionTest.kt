@@ -68,6 +68,22 @@ class AchievementManagerCompletionTest {
     }
     // KMK <--
 
+    // KMK -->
+    @Test
+    fun `high volume manga completion badges unlock at 100, 250, 500, and 1000 titles`() {
+        manager.syncMangaFinished((1L..1000L).map { it to 12L })
+
+        listOf(
+            "bookworm",
+            "no_life",
+            "please_touch_grass",
+            "i_know_a_good_therapist",
+        ).forEach { id ->
+            prefs.isUnlocked(id) shouldBe true
+        }
+    }
+    // KMK <--
+
     @Test
     fun `the import re-derives the counter and the claims from tracker status`() {
         // What an older build left behind after counting read-to-end titles.
