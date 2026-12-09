@@ -342,6 +342,15 @@
     <string name="achievement_twenty_manga_finished_desc">Finish 20 manga.</string>
     <string name="achievement_fifty_manga_finished_title">The Closer</string>
     <string name="achievement_fifty_manga_finished_desc">Finish 50 manga.</string>
+    <!-- KMK -->
+    <string name="achievement_bookworm_title">Bookworm</string>
+    <string name="achievement_bookworm_desc">Finish 100 manga.</string>
+    <string name="achievement_no_life_title">No-life</string>
+    <string name="achievement_no_life_desc">Finish 250 manga. We get it, you read a lot</string>
+    <string name="achievement_please_touch_grass_title">Please Touch Grass</string>
+    <string name="achievement_please_touch_grass_desc">Finish 500 manga. Seriously, this is getting a little worrying</string>
+    <string name="achievement_i_know_a_good_therapist_title">I know a good therapist</string>
+    <string name="achievement_i_know_a_good_therapist_desc">Finish 1000 manga. Hey buddy, it may be time for an intervention</string>
     <string name="achievement_long_runner_title">Long Runner</string>
     <string name="achievement_long_runner_desc">Finish a manga with 200 or more chapters.</string>
     <string name="achievement_ultra_long_title">Ultra Long</string>

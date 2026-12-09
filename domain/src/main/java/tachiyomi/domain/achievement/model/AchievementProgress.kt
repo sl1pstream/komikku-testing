@@ -28,6 +28,12 @@ object AchievementProgress {
         "ten_manga_finished" to 10,
         "twenty_manga_finished" to 20,
         "fifty_manga_finished" to 50,
+        // KMK -->
+        "bookworm" to 100,
+        "no_life" to 250,
+        "please_touch_grass" to 500,
+        "i_know_a_good_therapist" to 1000,
+        // KMK <--
         // Library.
         "library_1" to 1,
         "library_25" to 25,
@@ -70,6 +76,12 @@ object AchievementProgress {
         "ten_manga_finished",
         "twenty_manga_finished",
         "fifty_manga_finished",
+        // KMK -->
+        "bookworm",
+        "no_life",
+        "please_touch_grass",
+        "i_know_a_good_therapist",
+        // KMK <--
     )
 
     private val libraryIds = setOf(
