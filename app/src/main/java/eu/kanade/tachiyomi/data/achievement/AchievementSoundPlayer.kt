@@ -75,7 +75,7 @@ class AchievementSoundPlayer(
             AchievementTier.SILVER -> 0.8f
             AchievementTier.GOLD -> 0.88f
             AchievementTier.PLATINUM -> 0.92f
-            AchievementTier.LEGENDARY, AchievementTier.MYTHIC, AchievementTier.ULTIMATE -> 1.0f
+            AchievementTier.LEGENDARY, AchievementTier.EXOTIC, AchievementTier.MYTHIC, AchievementTier.ULTIMATE -> 1.0f
         }
         runCatching { pool.play(id, vol, vol, 1, 0, 1.0f) }
     }
@@ -94,6 +94,9 @@ class AchievementSoundPlayer(
             AchievementTier.GOLD -> chordWav(sr, listOf(1046.5, 1318.5, 1568.0), 0.55, 2.6)
             AchievementTier.PLATINUM -> arpeggioWav(sr, listOf(1046.5, 1318.5, 1568.0, 2093.0), 0.14, 2.9)
             AchievementTier.LEGENDARY -> glissWav(sr, 523.25, 2093.0, 0.9, 2.2)
+            // KMK -->
+            AchievementTier.EXOTIC -> mythicWav(sr)
+            // KMK <--
             AchievementTier.MYTHIC -> mythicWav(sr)
             AchievementTier.ULTIMATE -> ultimateWav(sr)
         }
