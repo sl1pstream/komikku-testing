@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.data.achievement
 
 import eu.kanade.tachiyomi.data.download.DownloadCache
-import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -14,17 +13,18 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.achievement.service.AchievementManager
 import tachiyomi.domain.manga.repository.MangaMergeRepository
 import tachiyomi.domain.manga.repository.MangaRepository
+import tachiyomi.domain.track.repository.TrackRepository
 
 /**
  * Watches the state that achievement counters are derived from: library size, installed
- * extensions, connected trackers, merged manga and downloads. These are seeded from the
+ * extensions, saved trackers, merged manga and downloads. These are seeded from the
  * current value, so a preference or table that was already populated before install still counts.
  */
 class FeatureAchievementHooks(
     private val manager: AchievementManager,
     private val mangaRepository: MangaRepository,
     private val extensionManager: ExtensionManager,
-    private val trackerManager: TrackerManager,
+    private val trackRepository: TrackRepository,
     private val mergeRepository: MangaMergeRepository,
     private val downloadCache: DownloadCache,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -47,10 +47,13 @@ class FeatureAchievementHooks(
             }.onFailure { logcat(LogPriority.ERROR, it) { "Source achievement watcher failed" } }
         }
 
+        // Tracker-connect achievements count the trackers the DB holds, not only the services
+        // signed in now: a restored backup or a sync writes rows with no login in this process.
+        // The distinct-id query re-emits on every change to the sync table.
         scope.launch {
             runCatching {
-                trackerManager.loggedInTrackersFlow().collect { trackers ->
-                    manager.onTrackerConnected(trackers.size)
+                trackRepository.getTrackerIdsAsFlow().collect { ids ->
+                    manager.onTrackerConnected(ids.size)
                 }
             }.onFailure { logcat(LogPriority.ERROR, it) { "Tracker achievement watcher failed" } }
         }
