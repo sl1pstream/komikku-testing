@@ -37,9 +37,7 @@ class AchievementDownloadSyncTest {
         val extensionManager = mockk<ExtensionManager>(relaxed = true) {
             every { installedExtensionsFlow } returns MutableStateFlow(emptyList())
         }
-        val trackerManager = mockk<TrackerManager>(relaxed = true) {
-            every { loggedInTrackers() } returns emptyList()
-        }
+        val trackerManager = mockk<TrackerManager>(relaxed = true)
 
         val backfill = AchievementBackfill(
             prefs = prefs,
@@ -75,8 +73,8 @@ class AchievementDownloadSyncTest {
         val extensionManager = mockk<ExtensionManager>(relaxed = true) {
             every { installedExtensionsFlow } returns MutableStateFlow(emptyList())
         }
-        val trackerManager = mockk<TrackerManager>(relaxed = true) {
-            every { loggedInTrackersFlow() } returns emptyFlow()
+        val trackRepository = mockk<TrackRepository>(relaxed = true) {
+            every { getTrackerIdsAsFlow() } returns emptyFlow()
         }
         val mergeRepository = mockk<MangaMergeRepository>(relaxed = true) {
             coEvery { subscribeMergedManga() } returns emptyFlow()
@@ -86,7 +84,7 @@ class AchievementDownloadSyncTest {
             manager = manager,
             mangaRepository = mangaRepository,
             extensionManager = extensionManager,
-            trackerManager = trackerManager,
+            trackRepository = trackRepository,
             mergeRepository = mergeRepository,
             downloadCache = downloadCache,
             ioDispatcher = UnconfinedTestDispatcher(testScheduler),
