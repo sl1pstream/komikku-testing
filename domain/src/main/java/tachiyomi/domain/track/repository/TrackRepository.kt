@@ -19,6 +19,14 @@ interface TrackRepository {
 
     fun getTracksByMangaIdAsFlow(mangaId: Long): Flow<List<Track>>
 
+    // KMK -->
+    /**
+     * Every distinct [Track.trackerId] the DB holds, once each; re-emitted whenever the sync
+     * table changes. See the achievements watcher.
+     */
+    fun getTrackerIdsAsFlow(): Flow<List<Long>>
+    // KMK <--
+
     suspend fun delete(mangaId: Long, trackerId: Long)
 
     suspend fun insert(track: Track)

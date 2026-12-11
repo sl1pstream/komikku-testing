@@ -45,6 +45,12 @@ class TrackRepositoryImpl(
         }
     }
 
+    // KMK -->
+    override fun getTrackerIdsAsFlow(): Flow<List<Long>> {
+        return handler.subscribeToList { manga_syncQueries.getTrackerIds() }
+    }
+    // KMK <--
+
     override suspend fun delete(mangaId: Long, trackerId: Long) {
         handler.await {
             manga_syncQueries.delete(

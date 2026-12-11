@@ -95,7 +95,7 @@ class AchievementBackfill(
     }
 
     /**
-     * Re-derives the tracker-backed progress - completed titles, track score, connected tracker
+     * Re-derives the tracker-backed progress - completed titles, track score, saved tracker
      * count - from the track table. Runs on every launch rather than behind the import version:
      * tracker status is the one input that changes while the app is closed (a series marked
      * completed on the tracker's website), and re-reading it is a single query. Everything the
@@ -128,7 +128,7 @@ class AchievementBackfill(
             .distinct()
         manager.syncMangaFinished(completed)
         manager.syncTrackScore(tracks.any { it.score > 0.0 })
-        manager.onTrackerConnected(trackerManager.loggedInTrackers().size)
+        manager.onTrackerConnected(tracks.map { it.trackerId }.distinct().size)
     }
 
     /**
