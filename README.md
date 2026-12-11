@@ -1,206 +1,202 @@
-<div align="center">
+# integration/search-trackers
 
-<a href="https://komikku-app.github.io">
-  <img width=200px height=200px src="./.github/readme-images/app-icon.png"/>
-</a><br/>
-<a href="https://trendshift.io/repositories/13696" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13696" alt="komikku-app%2Fkomikku | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
- <h1 align="center"> Komikku </h1>
+> **This README describes only this branch.** `integration/search-trackers` is a personal
+> build branch of [sl1pstream/komikku-testing](https://github.com/sl1pstream/komikku-testing),
+> a fork of [komikku-app/komikku](https://github.com/komikku-app/komikku).
+> For the app itself, its features and its documentation, see the upstream project.
 
-| Releases | Preview |
-|----------|---------|
-| <div align="center"> [![GitHub downloads](https://img.shields.io/github/downloads/komikku-app/komikku/latest/total?label=Latest%20Downloads&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat)](https://github.com/komikku-app/komikku/releases/latest) [![GitHub downloads](https://img.shields.io/github/downloads/komikku-app/komikku/total?label=Total%20Downloads&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat)](https://github.com/komikku-app/komikku/releases) [![Stable build](https://img.shields.io/github/actions/workflow/status/komikku-app/komikku/build_release.yml?labelColor=27303D&label=Stable&labelColor=06599d&color=043b69)](https://github.com/komikku-app/komikku/actions/workflows/build_release.yml) | <div align="center"> [![GitHub downloads](https://img.shields.io/github/downloads/komikku-app/komikku-preview/latest/total?label=Latest%20Downloads&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat)](https://github.com/komikku-app/komikku-preview/releases/latest) [![GitHub downloads](https://img.shields.io/github/downloads/komikku-app/komikku-preview/total?label=Total%20Downloads&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat)](https://github.com/komikku-app/komikku-preview/releases) [![Preview build](https://img.shields.io/github/actions/workflow/status/komikku-app/komikku-preview/build_app.yml?labelColor=27303D&label=Preview&labelColor=2c2c47&color=1c1c39)](https://github.com/komikku-app/komikku-preview/actions/workflows/build_app.yml) |
+This branch is **not** a feature branch. It is a disposable, on-demand build target whose
+only job is to combine the fork's `master` with in-flight feature and fix branches into a
+single installable APK, so they can be tested together before any of them is merged upstream.
 
-*Requires Android 8.0 or higher.*
+---
 
-[![Discord](https://img.shields.io/discord/1242381704459452488.svg?label=&labelColor=6A7EC2&color=7389D8&logo=discord&logoColor=FFFFFF)](https://discord.gg/85jB7V5AJR)
-[![CI](https://img.shields.io/github/actions/workflow/status/komikku-app/komikku/build_push.yml?labelColor=27303D&label=CI)](https://github.com/komikku-app/komikku/actions/workflows/build_push.yml)
-[![License: Apache-2.0](https://img.shields.io/github/license/komikku-app/komikku?labelColor=27303D&color=0877d2)](/LICENSE)
-[![Translation status](https://img.shields.io/weblate/progress/komikku-app?labelColor=27303D&color=946300)](https://hosted.weblate.org/engage/komikku-app/)
+## Current state
 
-## Download
+| Item | Value |
+| --- | --- |
+| Latest merge | `a0d5744209` — *Merge branch 'feat/covers-in-storage-dir' into integration/search-trackers*. Merge order in this rebuild: `feat/achievements` `ab03346e07`, `feat/rich-share-cards` `40a2a750b7`, `feat/keep-alive-service` `c86168c5ff`, `fix/global-search-resilience` `8b9dfc0a4d`, `feat/tracker-ordering` `e511677e4f`, `feat/mangabaka-tracker-clean` `4c51884cc1`, `feat/comick-tracker` `3a8ecb2079`, `feat/local-tracker` `0608486603`, `feat/covers-in-storage-dir` `a0d5744209` |
+| Local additions | None on this branch beyond the README: every fork change now lives on a feature/fix branch (this rebuild took the rewritten branch tips as they were, so no integration-only code commits are kept) |
+| Branch state | Local rebuild from `master` (Case B in *Merging* below, because every branch was rebased onto the new `master`); the last push was `6d61f3612`, so this rebuild and the rebased branches are local only; pre-rebuild state saved as `backup/pre-merge14-integration-search-trackers` (`fdc677d9a`); `backup/*` and remote-only branches excluded |
+| Base | `master` at `64cfa68257`, level with upstream `komikku-app/komikku` after its `#2068` (failing extension) and `#2069` (release notes) commits (Gradle 9.8.2, AGP 9, compileSdk 37.2, built on JDK 21); this rebuild starts from that commit directly, so no `master` merge commit is needed |
+| Branches | Every currently existing local `feat/*`, `feature/*`, `fix/*`, and optional `feat/rebrand` branch merged here; `feat/rebrand`, when present, would merge first; `backup/*` and remote-only branches excluded |
+| Search | Upstream global-search fixes are in `master` (batched results through a channel, `searchId` guard, pinned/disabled checks without string building, and `#2068`'s `catch (Throwable)` that logs an extension's `Error` instead of crashing); the fork's `fix/global-search-resilience` is included, with a 30 s per-source deadline that starts once the request gets an IO slot, a 100-result cap, no database writes for a cancelled search, and a localized timeout message. The branch's timeout and cancellation catches sit in front of upstream's `Throwable` catch, so both still apply. The branch's own semaphore was dropped in this rebuild: upstream's `limitedParallelism(5)` already bounds concurrency, and the semaphore made upstream's `SearchScreenModelTest` time out. Its `onDispose` override was also removed: `ioCoroutineScope` already cancels the search scope on dispose |
+| Trackers | Comick, MangaBaka and Local registered; user-configurable tracker order included |
+| Recommendations | "See Recommendations" includes optional ComicK catalogue recommendations (`comickRecommendationsEnabled`, default off; title sent when no ComicK tracking link; tracker HID when attached; title-search fallback on 404) and MangaBaka similar titles (novel rows filtered); sources work for tracked and untracked manga when enabled |
+| Share cards | Rich image share cards included, with Settings > Appearance > Share card options |
+| Keep-alive | Opt-in battery-optimization keep-alive foreground service included in Settings > Advanced; starts on application startup when enabled |
+| Achievements | 51-achievement port from Houri + local additions, with silent backfill, tier animations, sounds, and a user-configurable chapter goal. Chapter-goal progress shows actual counts above target (e.g. `36/20`); only the bar remains full. Completion badges count titles marked Completed on a connected tracker; length badges count chapters from the library; high-volume badges at 100 / 250 / 500 / 1000, including exotic **I know a good therapist** |
+| Covers | Custom covers are mirrored into the storage location's `covers` folder next to `downloads`, so they survive a reinstall or a backup restore when the same folder is reused. Covers already in the cache are migrated on the first start, and writes, hydration and deletion are serialized and atomic |
+| Build | `releaseTest` APKs built and signed from this branch |
 
-[![Stable](https://img.shields.io/github/release/komikku-app/komikku.svg?maxAge=3600&label=Stable&labelColor=06599d&color=043b69)](https://github.com/komikku-app/komikku/releases/latest)
-[![Preview](https://img.shields.io/github/v/release/komikku-app/komikku-preview.svg?maxAge=3600&label=Preview&labelColor=2c2c47&color=1c1c39)](https://github.com/komikku-app/komikku-preview/releases/latest)
+Commit hashes and the table above describe the state at the time of writing; regenerate the
+branch and update this section if it drifts.
 
-*Requires Android 8.0 or higher.*
+## What it contains
 
-[![Sponsor me on GitHub](https://custom-icon-badges.demolab.com/badge/-Sponsor-ea4aaa?style=for-the-badge&logo=heart&logoColor=white)](https://github.com/sponsors/cuong-tran "Sponsor me on GitHub")
+| Branch | Purpose |
+| --- | --- |
+| `master` | Fork's master, synced with upstream. **Includes the upstream global-search fixes** (stuck sources, leaked search threads, result-update races). |
+| `fix/global-search-resilience` | Fork's own search fix: per-source 30 s timeout that starts once the request gets an IO slot, a 100-result-per-source cap, no database writes for a cancelled search, and a localized message when a source times out |
+| `feat/rich-share-cards` | Rich image share cards for manga |
+| `feat/keep-alive-service` | Opt-in keep-alive foreground service |
+| `feat/comick-tracker` | Comick tracker, plus ComicK catalogue recommendations in "See Recommendations" |
+| `feat/mangabaka-tracker-clean` | MangaBaka tracker, plus MangaBaka similar titles in "See Recommendations" |
+| `feat/tracker-ordering` | User-configurable tracker order (drag-to-reorder in Settings > Tracking) |
+| `feat/local-tracker` | Local manga tracker (server-backed tracking) |
+| `feat/achievements` | Houri-style achievements: 51-entry catalog, tier animations, toasts/sounds, silent backfill, rotating chapter goal; Bookworm / No-life / Please Touch Grass legendary + I know a good therapist exotic |
+| `feat/covers-in-storage-dir` | Custom covers stored in the storage location (`covers/`), named after the entry with a stable source+url hash, and hydrated back into the cache on display |
 
-<div align="left">
-A free and open source manga reader which is based off TachiyomiSY & Mihon/Tachiyomi. This fork is meant to provide new & useful features while regularly take features/updates from Mihon or other forks like SY, J2K and Neko...
+Conceptually the branch is just:
 
-![screenshots of app](./.github/readme-images/screens.png)
+```
+master  (upstream, 64cfa68257)
+  ├─ merge feat/achievements
+  ├─ merge feat/rich-share-cards
+  ├─ merge feat/keep-alive-service
+  ├─ merge fix/global-search-resilience
+  ├─ merge feat/tracker-ordering
+  ├─ merge feat/mangabaka-tracker-clean
+  ├─ merge feat/comick-tracker
+  ├─ merge feat/local-tracker      ← tracker conflicts resolved here
+  ├─ merge feat/covers-in-storage-dir
+  │    = integration/search-trackers
+  └─ docs: integration README
+```
 
-<div align="left">
+The branch's history was last rebuilt from `master` at `64cfa68257` (upstream `#2068` and
+`#2069`); every feature/fix branch was rebased onto that commit first, so this rebuild merges
+only the rewritten branches. The fork's `fix/global-search-resilience` is separate and is not
+part of upstream `master`.
 
-## Features
+## Why this branch exists
 
-### Komikku's unique features:
-- `Suggestions` automatically showing source-website's recommendations / suggestions / related to current entry for all sources.
-- `Hidden categories` to hide yours things from *nosy* people.
-- `Auto theme color` based on each entry's cover for entry View & Reader.
-- `App custom theme` with `Color palettes` for endless color lover.
-- `Bulk-favorite` multiple entries all at once.
-- Source & Language icon on Library & various places. (Some language flags are not really accurate)
-- `Feed` now supports **all** sources, with more items (20 for now).
-- Fast browsing (for who with large library experiencing slow loading)
-- Grouped entries in Update tab (inspired by J2K).
-- Update notification with manga cover.
-- Auto `2-way sync` progress with trackers.
-- Chips for `Saved search` in source browse
-- `Panorama cover` showing wide cover in full.
-- `Merge multiple` library entries together at same time.
-- `Range-selection` for Migration.
-- Ability to `enable/disable repo`, with icon.
-- `Update Error` screen & migrating them away.
-- `to-be-updated` screen: which entries are going to be checked with smart-update?
-- `Search for sources` & Quick NSFW sources filter in Extensions, Browse & Migration screen.
-- `Feed` backup/restore/sync/re-order.
-- Long-click to add/remove single entry to/from library, everywhere.
-- Docking Read/Resume button to left/right.
-- In-app progress banner shows Library syncing / Backup restoring / Library updating progress.
-- Auto-install app update.
-- Configurable interval to refresh entries from downloaded storage.
-- Forked from SY so everything from SY.
-- Always up-to-date with Mihon & SY
-- More app themes & better UI, improvements...
+Three jobs, none of which the feature branches can do on their own:
 
+1. **One combined artifact.** A single APK with all features present, so their interactions
+   can actually be tested (for example: global search while trackers are logged in, or share
+   cards while the keep-alive service is running).
+2. **A home for cross-branch conflicts.** The tracker branches each register a tracker and
+   edit the same files, most notably:
+   - `app/src/main/java/eu/kanade/tachiyomi/data/track/TrackerManager.kt`
+   - `app/src/main/java/eu/kanade/tachiyomi/ui/setting/track/TrackLoginActivity.kt`
+   - `app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsTrackingScreen.kt`
+   - `app/src/main/java/eu/kanade/domain/track/service/TrackPreferences.kt`
+   - `i18n-kmk/src/commonMain/moko-resources/base/strings.xml`
 
-<details>
-  <summary>Features from Mihon / Tachiyomi</summary>
+   Deciding to keep **every** tracker registered is a property of the *combination*, not of
+   any single feature. The resolution therefore lives in this branch's merge commits, and the
+   feature branches stay untouched.
+3. **Compatibility proof.** If the merge is clean — or resolves to a compiling build — the
+   features are known to coexist at the code level.
 
-#### All up-to-date features from Mihon / Tachiyomi (original), include:
+## What this branch is *not*
 
-* Online reading from a variety of sources
-* Local reading of downloaded content
-* A configurable reader with multiple viewers, reading directions and other settings.
-* Tracker support: [MyAnimeList](https://myanimelist.net/), [AniList](https://anilist.co/), [Kitsu](https://kitsu.app/), [MangaUpdates](https://mangaupdates.com), [Shikimori](https://shikimori.io), [Bangumi](https://bgm.tv/)
-* Categories to organize your library
-* Light and dark themes
-* Schedule updating your library for new chapters
-* Create backups locally to read offline or to your desired cloud service
-* Continue reading button in library
+- It does **not** stay in sync with `master` or the feature branches. Git only changes it
+  when you tell it to; syncing `master` does not propagate here automatically.
+- It should **never** be merged back into a feature branch. Merging is one-way:
+  features → integration.
+- It is **not** built by CI. `.github/workflows/build_push.yml` only triggers on `master`,
+  and Actions has produced no runs on this fork.
+- It is disposable. Deleting and recreating it costs a few commands.
 
-</details>
+## Updating it
 
-<details>
-  <summary>Features from Tachiyomi SY</summary>
+### Case A — `master` or a feature branch gained commits
 
-#### All features from TachiyomiSY:
-* Feed tab, where you can easily view the latest entries or saved search from multiple sources at same time.
-* Automatic webtoon detection, allowing the reader to switch to webtoon mode automatically when viewing one
-* Manga recommendations, uses MAL and Anilist, as well as Neko Similar Manga for Mangadex manga (Thanks to Az, She11Shocked, Carlos, and Goldbattle)
-* Lewd filter, hide the lewd manga in your library when you want to
-* Tracking filter, filter your tracked manga so you can see them or see non-tracked manga, made by She11Shocked
-* Search tracking status in library, made by She11Shocked
-* Custom categories for sources, liked the pinned sources, but you can make your own versions and put any sources in them
-* Manga info edit
-* Manga Cover view + share and save
-* Dynamic Categories, view the library in multiple ways
-* Smart background for reading modes like LTR or Vertical, changes the background based on the page color
-* Force disable webtoon zoom
-* Hentai features enable/disable, in advanced settings
-* Quick clean titles
-* Source migration, migrate all your manga from one source to another
-* Saving searches
-* Autoscroll
-* Page preload customization
-* Customize image cache size
-* Batch import of custom sources and featured extensions
-* Advanced source settings page, searching, enable/disable all
-* Click tag for local search, long click tag for global search
-* Merge multiple of the same manga from different sources
-* Drag and drop library sorting
-* Library search engine, includes exclude, quotes as absolute, and a bunch of other ways to search
-* New E-Hentai/ExHentai features, such as language settings and watched list settings
-* Enhanced views for internal and integrated sources
-* Enhanced usability for internal and delegated sources
+```bash
+git fetch origin
+git checkout integration/search-trackers
+git merge origin/master                      # when master changed
+git merge origin/feat/comick-tracker         # when this feature changed
+./gradlew assembleReleaseTest
+```
 
-Custom sources:
-* E-Hentai/ExHentai
+Rebase/update feature branches on `master` separately when that is desired; it is not required
+for this integration-only merge.
 
-Additional features for some extensions, features include custom description, opening in app, batch add to library, and a bunch of other things based on the source:
-* 8Muses (EroMuse)
-* Mangadex
-* NHentai
-* Puruin
-* LANraragi
+This normally auto-merges, because the earlier conflict resolutions are already part of this
+branch's history. If the tracker files conflict again, resolve them the same way: keep every
+tracker.
 
-</details>
+### Case B — a branch was rewritten (force-push / rebase)
 
-## Issues, Feature Requests and Contributing
+Rewriting a branch that is already merged here leaves the old commits in this branch's
+ancestry. Rebuild the integration branch from scratch instead of merging:
 
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
+```bash
+git checkout -B integration/search-trackers master
+git merge origin/feat/rich-share-cards
+git merge origin/feat/keep-alive-service
+git merge origin/fix/global-search-resilience
+git merge origin/feat/tracker-ordering
+git merge origin/feat/mangabaka-tracker-clean
+git merge origin/feat/comick-tracker
+# resolve TrackerManager.kt, TrackLoginActivity.kt, SettingsTrackingScreen.kt,
+# TrackPreferences.kt and strings.xml
+git merge origin/feat/local-tracker
+git merge origin/feat/covers-in-storage-dir
+```
 
-<details><summary>Issues</summary>
+### Case C — only a subset is wanted
 
-[Website](https://komikku-app.github.io/)
+Just don't merge the branch you don't need, or recreate the integration branch from the
+branches you do want.
 
-1. **Before reporting a new issue, take a look at the [FAQ](https://komikku-app.github.io/docs/faq/general), the [changelog](https://github.com/komikku-app/komikku/releases) and the already opened [issues](https://github.com/komikku-app/komikku/issues).**
-2. If you are unsure, ask here: [![Discord](https://img.shields.io/discord/1242381704459452488.svg?label=&labelColor=6A7EC2&color=7389D8&logo=discord&logoColor=FFFFFF)](https://discord.gg/85jB7V5AJR)
+### Tip: remember conflict resolutions
 
-</details>
+```bash
+git config --global rerere.enabled true
+```
 
-<details><summary>Bugs</summary>
+With `rerere` enabled, Git replays the previous tracker-file resolutions automatically the
+next time the same conflicts appear.
 
-* Include version (More → About → Version)
- * If not latest, try updating, it may have already been solved
- * Preview version is equal to the number of commits as seen on the main page
-* Include steps to reproduce (if not obvious from description)
-* Include screenshot (if needed)
-* If it could be device-dependent, try reproducing on another device (if possible)
-* Don't group unrelated requests into one issue
+## Building
 
-Use the [issue forms](https://github.com/komikku-app/komikku/issues/new/choose) to submit a bug.
+The verification build for this branch is the `releaseTest` build type
+(application id suffix `.rt`, unsigned output):
 
-</details>
+```bash
+ANDROID_HOME=$HOME/Android/Sdk ./gradlew assembleReleaseTest
+```
 
-<details><summary>Feature Requests</summary>
+APKs land in `app/build/outputs/apk/releaseTest/`. To make them installable locally:
 
-* Write a detailed issue, explaining what it should do or how.
-* Include screenshot (if needed).
-</details>
+```bash
+cd app/build/outputs/apk/releaseTest
+for f in *-releaseTest-unsigned.apk; do
+  out="${f/-unsigned/-signed}"
+  $HOME/Android/Sdk/build-tools/<version>/apksigner sign \
+    --ks ~/.android/debug.keystore \
+    --ks-pass pass:android --key-pass pass:android \
+    --ks-key-alias androiddebugkey --v4-signing-enabled false \
+    --out "$out" "$f"
+done
+```
 
-<details><summary>Contributing</summary>
+Because the debug keystore is used, uninstall any existing `app.komikku.rt` signed with a
+different key before installing.
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md).
-</details>
+## Verifying the combination
 
-<details><summary>Code of Conduct</summary>
+```bash
+# only the fork's global-search fix should differ among these search files
+git diff --stat master HEAD -- \
+  app/src/main/java/eu/kanade/tachiyomi/ui/browse/feed/FeedScreenModel.kt \
+  app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/feed/SourceFeedScreenModel.kt \
+  app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/globalsearch/SearchScreenModel.kt \
+  app/src/main/java/exh/recs/RecommendsScreenModel.kt
 
-See [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md).
-</details>
+# everything that differs should be the fork features above (+ this README)
+git diff --stat master HEAD
+```
 
-<div align="center">
+## Rules of thumb
 
-### Credits
-
-Thank you to all the people who have contributed!
-
-<a href="https://github.com/komikku-app/komikku/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=komikku-app/komikku" alt="Komikku app contributors" title="Komikku app contributors" width="800"/>
-</a>
-
-![Visitor Count](https://count.getloli.com/get/@komikku-app?theme=capoo-2)
-
-### Disclaimer
-
-The developer(s) of this application does not have any affiliation with the content providers available, and this application hosts zero content.
-
-<div align="left">
-
-## License
-
-    Copyright 2015 Javier Tomás
-
-    Licensed under the Apache License, Version 2.0 (the "License");
-    you may not use this file except in compliance with the License.
-    You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-    Unless required by applicable law or agreed to in writing, software
-    distributed under the License is distributed on an "AS IS" BASIS,
-    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-    See the License for the specific language governing permissions and
-    limitations under the License.
+- Merge branches **into** this branch; never the other way around.
+- Treat it as a build artifact, not a contribution. Push it to `origin` only when requested;
+  it is a personal build branch, never a pull request.
+- Regenerate it whenever a constituent branch changes, then rebuild and retest.
+- Build and sign the `releaseTest` APKs after every rebuild; keep the `-unsigned` outputs and
+  write the signed copies as `-signed`.
