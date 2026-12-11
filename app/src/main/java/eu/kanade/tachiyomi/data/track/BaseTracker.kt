@@ -17,6 +17,7 @@ import okhttp3.OkHttpClient
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.achievement.service.AchievementManager
 import tachiyomi.domain.track.interactor.InsertTrack
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -32,6 +33,7 @@ abstract class BaseTracker(
     val networkService: NetworkHelper by injectLazy()
     private val addTracks: AddTracks by injectLazy()
     private val insertTrack: InsertTrack by injectLazy()
+    private val achievementManager: AchievementManager by injectLazy()
 
     override val client: OkHttpClient
         get() = networkService.client
@@ -86,14 +88,29 @@ abstract class BaseTracker(
     }
 
     override suspend fun setRemoteStatus(track: Track, status: Long) {
+        val wasCompleted = track.status == getCompletionStatus()
         track.status = status
         if (track.status == getCompletionStatus() && track.total_chapters != 0L) {
             track.last_chapter_read = track.total_chapters.toDouble()
         }
-        updateRemote(track)
+        // KMK -->
+        if (!updateRemote(track)) return
+        if (wasCompleted && track.status != getCompletionStatus()) {
+            achievementManager.onMangaReopened(track.manga_id)
+        } else if (!wasCompleted && track.status == getCompletionStatus()) {
+            achievementManager.onMangaCompletedByTracker(track.manga_id, track.total_chapters)
+        }
+        // KMK <--
     }
 
     override suspend fun setRemoteLastChapterRead(track: Track, chapterNumber: Int): /* KMK --> */ Track /* KMK <-- */ {
+        // KMK -->
+        // Reading the last chapter flips the status to Completed without going through
+        // [setRemoteStatus], so the completion has to be detected here too - otherwise the
+        // Long Runner / Ultra Long / finished-manga achievements never fire for a series that
+        // was finished by reading it.
+        val wasCompleted = track.status == getCompletionStatus()
+        // KMK <--
         if (
             track.last_chapter_read == 0.0 &&
             track.last_chapter_read < chapterNumber &&
@@ -106,7 +123,13 @@ abstract class BaseTracker(
             track.status = getCompletionStatus()
             track.finished_reading_date = System.currentTimeMillis()
         }
-        updateRemote(track)
+        // KMK -->
+        val updated = updateRemote(track)
+        // Only report a successful transition into the completed status.
+        if (updated && !wasCompleted && track.status == getCompletionStatus()) {
+            achievementManager.onMangaCompletedByTracker(track.manga_id, track.total_chapters)
+        }
+        // KMK <--
         // KMK -->
         return track
         // KMK <--
@@ -115,6 +138,7 @@ abstract class BaseTracker(
     override suspend fun setRemoteScore(track: Track, scoreString: String) {
         track.score = indexToScore(getScoreList().indexOf(scoreString))
         updateRemote(track)
+        achievementManager.onTrackScored()
     }
 
     override suspend fun setRemoteStartDate(track: Track, epochMillis: Long) {
@@ -142,12 +166,14 @@ abstract class BaseTracker(
     }
     // SY <--
 
-    private suspend fun updateRemote(track: Track): Unit = withIOContext {
+    // KMK -->
+    private suspend fun updateRemote(track: Track): Boolean = withIOContext {
         try {
             update(track)
             track.toDomainTrack(idRequired = false)?.let {
                 insertTrack.await(it)
             }
+            true
             // KMK -->
             // Throwable, not Exception: Komga and Suwayomi update through the extension (its client, its headers),
             // where an Error (TODO(), a class missing from the app) would crash the app when editing the track
@@ -155,6 +181,8 @@ abstract class BaseTracker(
             // KMK <--
             logcat(LogPriority.ERROR, e) { "Failed to update remote track data id=$id" }
             withUIContext { Injekt.get<Application>().toast(e.message) }
+            false
         }
     }
+    // KMK <--
 }
