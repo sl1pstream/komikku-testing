@@ -8,6 +8,13 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.Preference
@@ -40,7 +47,6 @@ class AchievementTrackerRefreshTest {
         val trackerManager = mockk<TrackerManager>(relaxed = true) {
             every { get(finished.trackerId) } returns tracker
             every { get(inProgress.trackerId) } returns tracker
-            every { loggedInTrackers() } returns listOf(tracker)
         }
 
         backfill(manager = manager, trackRepository = trackRepository, trackerManager = trackerManager)
@@ -48,6 +54,57 @@ class AchievementTrackerRefreshTest {
 
         verify(exactly = 1) { manager.syncMangaFinished(listOf(7L to 120L)) }
         verify(exactly = 1) { manager.onTrackerConnected(1) }
+    }
+
+    @Test
+    fun `FeatureAchievementHooks counts trackers saved in the sync table`() = runTest {
+        val ids = MutableStateFlow(listOf(2L, 3L))
+        val manager = mockk<AchievementManager>(relaxed = true)
+        val trackRepository = mockk<TrackRepository>(relaxed = true) {
+            every { getTrackerIdsAsFlow() } returns ids
+        }
+        val mangaRepository = mockk<MangaRepository>(relaxed = true) {
+            every { getLibraryMangaAsFlow() } returns emptyFlow()
+        }
+        val extensionManager = mockk<ExtensionManager>(relaxed = true) {
+            every { installedExtensionsFlow } returns MutableStateFlow(emptyList())
+        }
+        val mergeRepository = mockk<MangaMergeRepository>(relaxed = true) {
+            coEvery { subscribeMergedManga() } returns emptyFlow()
+        }
+        val downloadCache = mockk<DownloadCache>(relaxed = true) {
+            every { changes } returns MutableSharedFlow()
+        }
+
+        val hooks = FeatureAchievementHooks(
+            manager = manager,
+            mangaRepository = mangaRepository,
+            extensionManager = extensionManager,
+            trackRepository = trackRepository,
+            mergeRepository = mergeRepository,
+            downloadCache = downloadCache,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+        )
+
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        try {
+            hooks.install(scope)
+            advanceUntilIdle()
+
+            verify(exactly = 1) { manager.onTrackerConnected(2) }
+
+            ids.value = listOf(2L, 3L, 5L)
+            advanceUntilIdle()
+
+            verify(exactly = 1) { manager.onTrackerConnected(3) }
+
+            ids.value = listOf(2L)
+            advanceUntilIdle()
+
+            verify(exactly = 1) { manager.onTrackerConnected(1) }
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test
@@ -95,9 +152,7 @@ class AchievementTrackerRefreshTest {
         trackRepository: TrackRepository = mockk(relaxed = true) {
             coEvery { getTracks() } returns emptyList()
         },
-        trackerManager: TrackerManager = mockk(relaxed = true) {
-            every { loggedInTrackers() } returns emptyList()
-        },
+        trackerManager: TrackerManager = mockk(relaxed = true),
     ) = AchievementBackfill(
         prefs = prefs,
         manager = manager,
