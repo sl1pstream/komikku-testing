@@ -119,7 +119,9 @@ tracker.
 ### Case B — a branch was rewritten (force-push / rebase)
 
 Rewriting a branch that is already merged here leaves the old commits in this branch's
-ancestry. Rebuild the integration branch from scratch instead of merging:
+ancestry. Rebuild the integration branch from scratch instead of merging. Use local branch
+names (`feat/...`) instead of `origin/...` while the rewritten branches are local only;
+`origin/...` still points at the old pre-rebase tips until they are pushed:
 
 ```bash
 git checkout -B integration/search-trackers master
