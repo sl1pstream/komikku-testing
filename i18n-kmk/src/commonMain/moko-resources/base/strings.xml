@@ -187,6 +187,9 @@
     <string name="related_mangas_more">More like these...</string>
     <string name="saved_searches_add_feed">Saved Searches (Hold to add to Feed)</string>
     <string name="saved_searches_delete">Saved Searches (Hold to delete)</string>
+    <!-- Global search -->
+    <string name="global_search_source_timeout">Source took too long to respond</string>
+
     <!-- Error Screen -->
     <string name="option_label_library_update_errors">Library update errors</string>
     <string name="label_library_update_errors">Library update errors (%d)</string>
