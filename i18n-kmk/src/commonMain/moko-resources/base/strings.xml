@@ -481,8 +481,8 @@
     <string name="pref_share_card_footer_summary">Show "Shared with Komikku" at the bottom of the card. When off, the space is used for more description lines.</string>
     <string name="pref_share_card_source">Source</string>
     <string name="pref_share_card_source_summary">Show the source badge at the top of the card</string>
-    <!-- KMK <- -->
     <!-- KMK -> -->
     <string name="tracker_status_considering">Considering</string>
     <!-- KMK <- -->
+    <string name="pref_storage_location_info_covers">Used for automatic backups, chapter downloads, custom covers, and local source.</string>
 </resources>
