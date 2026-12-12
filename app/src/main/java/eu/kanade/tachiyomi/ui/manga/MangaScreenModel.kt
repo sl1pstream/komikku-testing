@@ -1980,6 +1980,15 @@ class MangaScreenModel(
     fun showClearMangaDialog() {
         updateSuccessState { it.copy(dialog = Dialog.ClearManga) }
     }
+
+    /** Highest non-zero tracker score, used by the image share card. */
+    internal suspend fun getTopTrackerScore(): Double? = withIOContext {
+        getTracks.await(mangaId)
+            .mapNotNull { track -> trackerManager.get(track.trackerId)?.get10PointScore(track) }
+            .filter { it > 0 }
+            .maxOrNull()
+            ?.coerceIn(0.0, 10.0)
+    }
     // KMK <--
 
     sealed interface State {

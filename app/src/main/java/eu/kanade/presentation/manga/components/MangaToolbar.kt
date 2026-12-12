@@ -43,6 +43,10 @@ fun MangaToolbar(
     navigateUp: () -> Unit,
     onClickFilter: () -> Unit,
     onClickShare: (() -> Unit)?,
+    // KMK -->
+    onClickShareCard: () -> Unit,
+    onClickDownloadCard: () -> Unit,
+    // KMK <--
     onClickDownload: ((DownloadAction) -> Unit)?,
     onClickEditCategory: (() -> Unit)?,
     onClickRefresh: () -> Unit,
@@ -184,6 +188,20 @@ fun MangaToolbar(
                             ),
                         )
                     }
+                    // KMK -->
+                    add(
+                        AppBar.OverflowAction(
+                            title = stringResource(KMR.strings.action_share_card),
+                            onClick = onClickShareCard,
+                        ),
+                    )
+                    add(
+                        AppBar.OverflowAction(
+                            title = stringResource(KMR.strings.action_download_card),
+                            onClick = onClickDownloadCard,
+                        ),
+                    )
+                    // KMK <--
                     add(
                         AppBar.OverflowAction(
                             title = stringResource(MR.strings.action_notes),
