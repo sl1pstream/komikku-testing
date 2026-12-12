@@ -26,6 +26,16 @@
     <string name="action_copy_to_clipboard_first_page">Copy first page to clipboard</string>
     <string name="action_copy_to_clipboard_second_page">Copy second page to clipboard</string>
     <string name="action_copy_to_clipboard_combined_page">Copy combined page to clipboard</string>
+    <!-- KMK -> -->
+    <string name="pref_keep_alive">Keep Komikku running</string>
+    <string name="pref_keep_alive_summary">Shows a persistent notification and reduces the chance of Android stopping the app. Uses more battery.</string>
+    <string name="keep_alive_dialog_title">Keep Komikku running?</string>
+    <string name="keep_alive_dialog_text">A persistent notification will be shown. Battery and data use may increase. This reduces but cannot guarantee that Android won't stop the app. You can turn it off anytime from the notification or this setting.</string>
+    <string name="keep_alive_notification_title">Komikku is running</string>
+    <string name="keep_alive_notification_text">Keep-alive is active</string>
+    <string name="keep_alive_turn_off">Turn off</string>
+    <string name="keep_alive_channel">Keep Komikku running</string>
+    <!-- KMK <- -->
     <string name="pref_viewer_nav_smaller_tap_zone">Smaller tap zones</string>
     <string name="error_opening_folder">Failed to open folder</string>
     <string name="pref_pinch_to_zoom">Pinch to zoom</string>
