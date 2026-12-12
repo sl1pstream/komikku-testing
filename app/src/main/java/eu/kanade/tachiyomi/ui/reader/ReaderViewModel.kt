@@ -19,6 +19,7 @@ import eu.kanade.domain.track.interactor.TrackChapter
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
+import eu.kanade.tachiyomi.data.achievement.ReaderAchievementHandler
 import eu.kanade.tachiyomi.data.database.models.toDomainChapter
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
@@ -130,6 +131,7 @@ class ReaderViewModel @JvmOverloads constructor(
     private val setMangaViewerFlags: SetMangaViewerFlags = Injekt.get(),
     private val getIncognitoState: GetIncognitoState = Injekt.get(),
     private val libraryPreferences: LibraryPreferences = Injekt.get(),
+    private val achievementHandler: ReaderAchievementHandler = Injekt.get(),
     // SY -->
     private val syncPreferences: SyncPreferences = Injekt.get(),
     private val uiPreferences: UiPreferences = Injekt.get(),
@@ -857,7 +859,11 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     private suspend fun updateChapterProgressOnComplete(readerChapter: ReaderChapter) {
+        val wasRead = readerChapter.chapter.read
         readerChapter.chapter.read = true
+        if (!wasRead) {
+            achievementHandler.onChapterRead()
+        }
         // SY -->
         if (manga?.isEhBasedManga() == true) {
             viewModelScope.launchNonCancellable {
@@ -870,6 +876,17 @@ class ReaderViewModel @JvmOverloads constructor(
             }
         }
         // SY <--
+
+        // KMK -->
+        // The reader just reached the last chapter of the series. Only the length milestones
+        // (Long Runner, Ultra Long) may come from this: they describe how long a series is, and
+        // the chapter list already knows that. The finished-manga tiers are driven by tracker
+        // status alone, so catching up here must not report the manga as completed.
+        val isFinalChapter = unfilteredChapterList.none { it.sourceOrder > readerChapter.chapter.source_order }
+        if (isFinalChapter) {
+            achievementHandler.onMangaReadToEnd(totalChapters = unfilteredChapterList.size.toLong())
+        }
+        // KMK <--
 
         updateTrackChapterRead(readerChapter)
         deleteChapterIfNeeded(readerChapter)

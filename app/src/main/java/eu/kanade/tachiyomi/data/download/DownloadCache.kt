@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -108,34 +109,41 @@ class DownloadCache(
     private val rootDownloadsDirMutex = Mutex()
     private var rootDownloadsDir = RootDirectory(storageManager.getDownloadsDirectory())
 
+    // KMK -->
+    private val initJob: Job
+    // KMK <--
+
     init {
         // Attempt to read cache file
-        scope.launch {
-            rootDownloadsDirMutex.withLock {
-                try {
-                    if (diskCacheFile.exists()) {
-                        val diskCache = diskCacheFile.inputStream().use {
-                            ProtoBuf.decodeFromByteArray<RootDirectory>(it.readBytes())
+        // KMK -->
+        initJob =
+            // KMK <--
+            scope.launch {
+                rootDownloadsDirMutex.withLock {
+                    try {
+                        if (diskCacheFile.exists()) {
+                            val diskCache = diskCacheFile.inputStream().use {
+                                ProtoBuf.decodeFromByteArray<RootDirectory>(it.readBytes())
+                            }
+                            // KMK -->
+                            // The disk cache stores a folder shared by several source ids once per id, so link
+                            // those ids to one copy again, as renewCache does
+                            val sourceDirsByUri = diskCache.sourceDirs.values
+                                .mapNotNull { sourceDir -> sourceDir.dir?.uri?.let { it to sourceDir } }
+                                .toMap()
+                            diskCache.sourceDirs = diskCache.sourceDirs.mapValues { (_, sourceDir) ->
+                                sourceDir.dir?.uri?.let { sourceDirsByUri[it] } ?: sourceDir
+                            }
+                            // KMK <--
+                            rootDownloadsDir = diskCache
+                            lastRenew = System.currentTimeMillis()
                         }
-                        // KMK -->
-                        // The disk cache stores a folder shared by several source ids once per id, so link
-                        // those ids to one copy again, as renewCache does
-                        val sourceDirsByUri = diskCache.sourceDirs.values
-                            .mapNotNull { sourceDir -> sourceDir.dir?.uri?.let { it to sourceDir } }
-                            .toMap()
-                        diskCache.sourceDirs = diskCache.sourceDirs.mapValues { (_, sourceDir) ->
-                            sourceDir.dir?.uri?.let { sourceDirsByUri[it] } ?: sourceDir
-                        }
-                        // KMK <--
-                        rootDownloadsDir = diskCache
-                        lastRenew = System.currentTimeMillis()
+                    } catch (e: Throwable) {
+                        logcat(LogPriority.ERROR, e) { "Failed to initialize from disk cache" }
+                        diskCacheFile.delete()
                     }
-                } catch (e: Throwable) {
-                    logcat(LogPriority.ERROR, e) { "Failed to initialize from disk cache" }
-                    diskCacheFile.delete()
                 }
             }
-        }
 
         storageManager.changes
             .onEach { invalidateCache() }
@@ -187,6 +195,37 @@ class DownloadCache(
     fun getTotalDownloadCount(): Int {
         renewCache()
 
+        return /* KMK --> */ countTotalDownloads() /* KMK <-- */
+    }
+
+    // KMK -->
+    /**
+     * Waits for disk cache initialization and any active or triggered cache renewal to finish
+     * before counting downloaded chapters under [rootDownloadsDirMutex].
+     */
+    suspend fun awaitTotalDownloadCount(): Int = withContext(Dispatchers.IO) {
+        // The deadline covers the lock as well as the joins: a renewal can hold the mutex, and a
+        // caller blocked on it would otherwise outlive the timeout. A stale snapshot is fine -
+        // the download watcher re-reads whenever the cache actually changes.
+        withTimeoutOrNull(AWAIT_DOWNLOAD_COUNT_TIMEOUT) {
+            initJob.join()
+            renewCache()
+            while (true) {
+                val job = renewalJob ?: break
+                if (!job.isActive) break
+                job.join()
+            }
+            rootDownloadsDirMutex.withLock {
+                countTotalDownloads()
+            }
+        } ?: getTotalDownloadCount()
+    }
+
+    private companion object {
+        val AWAIT_DOWNLOAD_COUNT_TIMEOUT = 5.seconds
+    }
+
+    private fun countTotalDownloads(): Int {
         // The disk index stores a folder shared by several ids once per id
         return rootDownloadsDir.sourceDirs.values.distinctBy { it.dir?.uri }.sumOf { sourceDir ->
             sourceDir.mangaDirs.values.sumOf { mangaDir ->
@@ -194,6 +233,7 @@ class DownloadCache(
             }
         }
     }
+    // KMK <--
 
     /**
      * Returns the amount of downloaded chapters for a manga.
@@ -231,8 +271,23 @@ class DownloadCache(
             if (sourceDir == null) {
                 val source = sourceManager.get(manga.source) ?: return
                 val sourceUniFile = provider.findSourceDir(source) ?: return
-                sourceDir = SourceDirectory(sourceUniFile)
+                // KMK -->
+                // Reuse existing SourceDirectory if another source shares the same directory URI
+                sourceDir = rootDownloadsDir.sourceDirs.values.firstOrNull { it.dir?.uri == sourceUniFile.uri }
+                    ?: SourceDirectory(sourceUniFile)
                 rootDownloadsDir.sourceDirs += manga.source to sourceDir
+                // Also register this sourceDir under every other source that maps to the same
+                // folder name, so getTotalDownloadCount()'s distinctBy { it.dir?.uri } sees one
+                // object for the shared folder and the achievement backfill count matches reality.
+                val sourceDirName = provider.getSourceDirName(source).lowercase()
+                (sourceManager.getVisibleOnlineSources() + sourceManager.getStubSources())
+                    .filter { provider.getSourceDirName(it).lowercase() == sourceDirName && it.id != manga.source }
+                    .forEach { otherSource ->
+                        if (rootDownloadsDir.sourceDirs[otherSource.id] == null) {
+                            rootDownloadsDir.sourceDirs += otherSource.id to sourceDir
+                        }
+                    }
+                // KMK <--
             }
 
             // Retrieve the cached manga directory or cache a new one
