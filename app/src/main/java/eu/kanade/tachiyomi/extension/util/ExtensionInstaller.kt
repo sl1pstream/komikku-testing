@@ -189,15 +189,24 @@ internal class ExtensionInstaller(
      * @param pkgName The package name of the extension to uninstall
      */
     fun uninstallApk(pkgName: String) {
-        if (context.isPackageInstalled(pkgName)) {
-            @Suppress("DEPRECATION")
-            val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, "package:$pkgName".toUri())
-                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-        } else {
+        // KMK -->
+        if (!context.isPackageInstalled(pkgName)) {
             ExtensionLoader.uninstallPrivateExtension(context, pkgName)
             ExtensionInstallReceiver.notifyRemoved(context, pkgName)
+            return
         }
+
+        if (extensionInstaller.get() == BasePreferences.ExtensionInstaller.SHIZUKU) {
+            val intent = ExtensionInstallService.getUninstallIntent(context, pkgName)
+            ContextCompat.startForegroundService(context, intent)
+            return
+        }
+        // KMK <--
+
+        @Suppress("DEPRECATION")
+        val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, "package:$pkgName".toUri())
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
     }
 
     /**
