@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import rikka.shizuku.Shizuku
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
@@ -196,7 +197,7 @@ internal class ExtensionInstaller(
             return
         }
 
-        if (extensionInstaller.get() == BasePreferences.ExtensionInstaller.SHIZUKU) {
+        if (extensionInstaller.get() == BasePreferences.ExtensionInstaller.SHIZUKU && Shizuku.pingBinder()) {
             val intent = ExtensionInstallService.getUninstallIntent(context, pkgName)
             ContextCompat.startForegroundService(context, intent)
             return
