@@ -29,6 +29,7 @@ import rikka.shizuku.Shizuku
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -197,9 +198,13 @@ internal class ExtensionInstaller(
             return
         }
 
-        if (extensionInstaller.get() == BasePreferences.ExtensionInstaller.SHIZUKU && Shizuku.pingBinder()) {
-            val intent = ExtensionInstallService.getUninstallIntent(context, pkgName)
-            ContextCompat.startForegroundService(context, intent)
+        if (extensionInstaller.get() == BasePreferences.ExtensionInstaller.SHIZUKU) {
+            if (Shizuku.pingBinder()) {
+                val intent = ExtensionInstallService.getUninstallIntent(context, pkgName)
+                ContextCompat.startForegroundService(context, intent)
+            } else {
+                context.toast(MR.strings.ext_installer_shizuku_stopped)
+            }
             return
         }
         // KMK <--
