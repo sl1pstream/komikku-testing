@@ -15,9 +15,9 @@ single installable APK, so they can be tested together before any of them is mer
 
 | Item | Value |
 | --- | --- |
-| Latest merge | `66fd6ae6cc` — *Merge branch 'feat/covers-in-storage-dir' into integration/search-trackers*. This rebuild rebased all nine feature/fix branches onto `master` `d8119342ea` and merged them in the documented order |
+| Latest merge | `39ec897fc1` — *Merge branch 'feat/shizuku-uninstall' into integration/search-trackers*. `feat/shizuku-uninstall` was based on the same `master` `d8119342ea`, so only it needed merging (Case A in *Merging* below); no branch was rebased for this |
 | Local additions | None on this branch beyond the README: every fork change now lives on a feature/fix branch (this rebuild took the rewritten branch tips as they were, so no integration-only code commits are kept) |
-| Branch state | Local rebuild from `master` (Case B in *Merging* below, because every branch was rebased onto the new `master`); all nine feature/fix branches were rebased onto `d8119342ea` and merged here. The last push was `3119ba875b`, so this rebuild and the rebased branches are local only; pre-rebuild state saved as `backup/pre-sync-d8119342-integration-search-trackers` (`3119ba875b`); `backup/*` and remote-only branches excluded |
+| Branch state | Local rebuild from `master` (Case B in *Merging* below, because every branch was rebased onto the new `master`); all nine feature/fix branches were rebased onto `d8119342ea` and merged here, and `feat/shizuku-uninstall` (based on the same `d8119342ea`) merged on top (`39ec897fc1`, Case A). The last push was `3119ba875b`, so this rebuild, the rebased branches, `feat/shizuku-uninstall` and its merge are local only; pre-rebuild state saved as `backup/pre-sync-d8119342-integration-search-trackers` (`3119ba875b`); `backup/*` and remote-only branches excluded |
 | Base | `master` at `d8119342ea`, level with upstream `komikku-app/komikku` after its `#2076` (agent-skill docs) commit; app code is unchanged since `#2069` (Gradle 9.8.2, AGP 9, compileSdk 37.2, built on JDK 21); this rebuild starts from that commit directly, so no `master` merge commit is needed |
 | Branches | Every currently existing local `feat/*`, `feature/*`, `fix/*`, and optional `feat/rebrand` branch merged here; `feat/rebrand`, when present, would merge first; `backup/*` and remote-only branches excluded |
 | Search | Upstream global-search fixes are in `master` (batched results through a channel, `searchId` guard, pinned/disabled checks without string building, and `#2068`'s `catch (Throwable)` that logs an extension's `Error` instead of crashing); the fork's `fix/global-search-resilience` is included, with a 30 s per-source deadline that starts once the request gets an IO slot, a 100-result cap, no database writes for a cancelled search, and a localized timeout message. The branch's timeout and cancellation catches sit in front of upstream's `Throwable` catch, so both still apply. The branch's own semaphore was dropped in this rebuild: upstream's `limitedParallelism(5)` already bounds concurrency, and the semaphore made upstream's `SearchScreenModelTest` time out. Its `onDispose` override was also removed: `ioCoroutineScope` already cancels the search scope on dispose |
@@ -27,6 +27,7 @@ single installable APK, so they can be tested together before any of them is mer
 | Keep-alive | Opt-in battery-optimization keep-alive foreground service included in Settings > Advanced; starts on application startup when enabled |
 | Achievements | 51-achievement port from Houri + local additions, with silent backfill, tier animations, sounds, and a user-configurable chapter goal. Chapter-goal progress shows actual counts above target (e.g. `36/20`); only the bar remains full. Completion badges count titles marked Completed on a connected tracker, and tracker-connect badges count distinct trackers with saved track rows (not just signed-in accounts); length badges count chapters from the library; high-volume badges at 100 / 250 / 500 / 1000, including exotic **I know a good therapist** |
 | Covers | Custom covers are mirrored into the storage location's `covers` folder next to `downloads`, so they survive a reinstall or a backup restore when the same folder is reused. Covers already in the cache are migrated on the first start, and writes, hydration and deletion are serialized and atomic |
+| Shizuku uninstall | Extensions uninstall silently (no system confirmation dialog) when the Shizuku installer is selected; ported from Kahon. Private extensions and the legacy/PackageInstaller uninstall flows are unchanged |
 | Build | `releaseTest` APKs built and signed from this branch |
 
 Commit hashes and the table above describe the state at the time of writing; regenerate the
@@ -46,6 +47,7 @@ branch and update this section if it drifts.
 | `feat/local-tracker` | Local manga tracker (server-backed tracking) |
 | `feat/achievements` | Houri-style achievements: 51-entry catalog, tier animations, toasts/sounds, silent backfill, rotating chapter goal; Bookworm / No-life / Please Touch Grass legendary + I know a good therapist exotic |
 | `feat/covers-in-storage-dir` | Custom covers stored in the storage location (`covers/`), named after the entry with a stable source+url hash, and hydrated back into the cache on display |
+| `feat/shizuku-uninstall` | Silent extension uninstalls via Shizuku (port from Kahon); only when Shizuku is the selected installer and the extension is an installed package |
 
 Conceptually the branch is just:
 
@@ -60,11 +62,12 @@ master  (upstream, d8119342ea)
   ├─ merge feat/comick-tracker
   ├─ merge feat/local-tracker      ← tracker conflicts resolved here
   ├─ merge feat/covers-in-storage-dir
+  ├─ merge feat/shizuku-uninstall
   │    = integration/search-trackers
   └─ docs: integration README
 ```
 
-The branch's history was last rebuilt from `master` at `d8119342ea` (upstream `#2076`, which only changes agent-skill docs); every feature/fix branch was rebased onto that commit first, so this rebuild merges only the rewritten branches. The fork's `fix/global-search-resilience` is separate and is not part of upstream `master`.
+The branch's history was last rebuilt from `master` at `d8119342ea` (upstream `#2076`, which only changes agent-skill docs); every feature/fix branch was rebased onto that commit first, so this rebuild merges only the rewritten branches. The fork's `fix/global-search-resilience` is separate and is not part of upstream `master`. `feat/shizuku-uninstall`, also based on `d8119342ea`, was merged on top afterwards without any rebase.
 
 ## Why this branch exists
 
