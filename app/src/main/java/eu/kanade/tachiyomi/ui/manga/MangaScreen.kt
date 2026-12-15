@@ -403,6 +403,11 @@ class MangaScreen(
             },
             // KMK <--
             onDownloadActionClicked = screenModel::runDownloadAction.takeIf { !successState.source.isLocalOrStub() },
+            // KMK -->
+            onDownloadRangeChapterClicked = screenModel::onDownloadRangeChapterClicked.takeIf {
+                !successState.source.isLocalOrStub()
+            },
+            // KMK <--
             onEditCategoryClicked = screenModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
             onEditFetchIntervalClicked = screenModel::showSetFetchIntervalDialog.takeIf {
                 successState.manga.favorite

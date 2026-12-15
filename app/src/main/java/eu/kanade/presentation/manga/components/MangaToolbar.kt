@@ -70,6 +70,9 @@ fun MangaToolbar(
     onCancelActionMode: () -> Unit,
     onSelectAll: () -> Unit,
     onInvertSelection: () -> Unit,
+    // KMK -->
+    actionModeTitle: String? = null,
+    // KMK <--
 
     titleAlphaProvider: () -> Float,
     backgroundAlphaProvider: () -> Float,
@@ -86,11 +89,15 @@ fun MangaToolbar(
     val isHomeEnabled = Injekt.get<UiPreferences>().showHomeOnRelatedMangas.get()
     // KMK <--
 
-    val isActionMode = actionModeCounter > 0
+    // KMK -->
+    val isActionMode = actionModeCounter > 0 || actionModeTitle != null
+    // KMK <--
     AppBar(
         titleContent = {
             if (isActionMode) {
-                AppBarTitle(actionModeCounter.toString())
+                // KMK -->
+                AppBarTitle(actionModeTitle ?: actionModeCounter.toString())
+                // KMK <--
             } else {
                 AppBarTitle(title, modifier = Modifier.alpha(titleAlphaProvider()))
             }
@@ -118,6 +125,9 @@ fun MangaToolbar(
                     expanded = downloadExpanded,
                     onDismissRequest = onDismissRequest,
                     onDownloadClicked = onClickDownload,
+                    // KMK -->
+                    showCustomRange = true,
+                    // KMK <--
                 )
             }
 
@@ -125,20 +135,26 @@ fun MangaToolbar(
             AppBarActions(
                 actions = persistentListOf<AppBar.AppBarAction>().builder().apply {
                     if (isActionMode) {
-                        add(
-                            AppBar.Action(
-                                title = stringResource(MR.strings.action_select_all),
-                                icon = Icons.Outlined.SelectAll,
-                                onClick = onSelectAll,
-                            ),
-                        )
-                        add(
-                            AppBar.Action(
-                                title = stringResource(MR.strings.action_select_inverse),
-                                icon = Icons.Outlined.FlipToBack,
-                                onClick = onInvertSelection,
-                            ),
-                        )
+                        // KMK -->
+                        if (actionModeTitle == null) {
+                            // KMK <--
+                            add(
+                                AppBar.Action(
+                                    title = stringResource(MR.strings.action_select_all),
+                                    icon = Icons.Outlined.SelectAll,
+                                    onClick = onSelectAll,
+                                ),
+                            )
+                            add(
+                                AppBar.Action(
+                                    title = stringResource(MR.strings.action_select_inverse),
+                                    icon = Icons.Outlined.FlipToBack,
+                                    onClick = onInvertSelection,
+                                ),
+                            )
+                            // KMK -->
+                        }
+                        // KMK <--
                         return@apply
                     }
                     if (onClickDownload != null) {
