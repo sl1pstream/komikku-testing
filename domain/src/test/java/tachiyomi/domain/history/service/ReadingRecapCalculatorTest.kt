@@ -261,6 +261,28 @@ class ReadingRecapCalculatorTest {
     }
 
     @Test
+    fun `format descriptors are excluded from taste genres`() {
+        val formatInfos = mapOf(
+            1L to RecapMangaInfo(
+                1L,
+                "Series One",
+                listOf("Action", "Manhwa", "Webtoon", "Manga", "Color", "Doujinshi"),
+                completedAndCaughtUp = true,
+            ),
+        )
+        val events = listOf(event(10, 1, LocalDate.of(2026, 12, 1)))
+
+        val recap = ReadingRecapCalculator.calculate(
+            events,
+            formatInfos,
+            RecapPeriod.Month(YearMonth.of(2026, 12)),
+            zone,
+        )
+
+        recap.genres shouldBe listOf(NamedCount("Action", 1))
+    }
+
+    @Test
     fun `genre casing variants merge and capitalize`() {
         val caseInfos = infos + (
             3L to RecapMangaInfo(3L, "Series Three", listOf("action, fantasy"), false)
