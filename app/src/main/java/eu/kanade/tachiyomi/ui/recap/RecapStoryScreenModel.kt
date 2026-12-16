@@ -9,12 +9,15 @@ import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import tachiyomi.domain.history.interactor.GetHistoryEvents
+import tachiyomi.domain.history.model.HistoryEvent
 import tachiyomi.domain.history.model.HistoryEventKind
 import tachiyomi.domain.history.model.RecapMangaInfo
 import tachiyomi.domain.history.model.RecapPeriod
 import tachiyomi.domain.history.service.ReadingRecapCalculator
+import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
+import tachiyomi.domain.manga.model.Manga
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.ZoneId
@@ -32,15 +35,7 @@ class RecapStoryScreenModel(
             val libraryManga = getLibraryManga.await()
             val zone = ZoneId.systemDefault()
 
-            val mangaInfos = libraryManga.associate { entry ->
-                entry.manga.id to RecapMangaInfo(
-                    mangaId = entry.manga.id,
-                    title = entry.manga.title,
-                    genres = entry.manga.genre ?: emptyList(),
-                    completedAndCaughtUp = entry.manga.status.toInt() == SManga.COMPLETED &&
-                        entry.unreadCount == 0L,
-                )
-            }
+            val (mangaInfos, fetchedMangaById) = buildRecapMangaData(libraryManga, events, getManga)
 
             val recap = ReadingRecapCalculator.calculate(events, mangaInfos, period, zone)
             if (recap.isEmpty) {
@@ -55,19 +50,10 @@ class RecapStoryScreenModel(
                 zone,
             )
 
-            // Rankings can include titles that are no longer in the library (removed
-            // entries, read-but-never-favorited). Fetch those directly so their pages
-            // show a cover and title instead of a blank row; titles that no longer
-            // exist at all are dropped from the ranked/completed/kept-up lists.
-            val mangaById = libraryManga.associate { it.manga.id to it.manga }.toMutableMap()
-            val wantedIds = (
-                recap.rankedTitles.map { it.mangaId } +
-                    recap.completedMangaIds +
-                    recap.keptUpMangaIds
-                ).distinct()
-            wantedIds.filter { it !in mangaById }.forEach { mangaId ->
-                getManga.await(mangaId)?.let { mangaById[mangaId] = it }
-            }
+            // Rankings can include titles that no longer exist at all; drop those
+            // from the ranked/completed/kept-up lists (helper already fetched every
+            // finished-event title that still exists).
+            val mangaById = fetchedMangaById
             val availableRecap = recap.copy(
                 rankedTitles = recap.rankedTitles.filter { it.mangaId in mangaById },
                 completedMangaIds = recap.completedMangaIds.filter { it in mangaById },
@@ -94,4 +80,47 @@ class RecapStoryScreenModel(
             }
         }
     }
+}
+
+/**
+ * Recap infos for every title with finished reading events: library entries first,
+ * then any remaining titles fetched directly by id (read without being favorited).
+ * Without the fetched titles, the calculator cannot group duplicate entries of the
+ * same series that live outside the library. Returns infos paired with the manga
+ * objects themselves (for covers).
+ */
+internal suspend fun buildRecapMangaData(
+    libraryManga: List<LibraryManga>,
+    events: List<HistoryEvent>,
+    getManga: GetManga,
+): Pair<Map<Long, RecapMangaInfo>, Map<Long, Manga>> {
+    val mangaById = libraryManga.associate { it.manga.id to it.manga }.toMutableMap()
+    val infos = libraryManga.associate { entry ->
+        entry.manga.id to RecapMangaInfo(
+            mangaId = entry.manga.id,
+            title = entry.manga.title,
+            genres = entry.manga.genre ?: emptyList(),
+            completedAndCaughtUp = entry.manga.status.toInt() == SManga.COMPLETED &&
+                entry.unreadCount == 0L,
+        )
+    }.toMutableMap()
+
+    val missingIds = events
+        .filter { it.finished }
+        .map { it.mangaId }
+        .distinct()
+        .filter { it !in infos }
+    missingIds.forEach { mangaId ->
+        getManga.await(mangaId)?.let { manga ->
+            mangaById[manga.id] = manga
+            infos[manga.id] = RecapMangaInfo(
+                mangaId = manga.id,
+                title = manga.title,
+                genres = manga.genre ?: emptyList(),
+                // Unread state is unknown outside the library; treat as not completed.
+                completedAndCaughtUp = false,
+            )
+        }
+    }
+    return infos to mangaById
 }
