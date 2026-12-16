@@ -15,7 +15,7 @@ data class MangaCover(
     val ogUrl: String?,
     // SY <--
     // KMK -->
-    /** Source url of the manga, used to find its custom cover in the storage folder. */
+    /** Source url of the manga: finds its custom cover in the storage folder, and is sent as cover request Referer when the source sets none. */
     val ogMangaUrl: String? = null,
     // KMK <--
     val lastModified: Long,
