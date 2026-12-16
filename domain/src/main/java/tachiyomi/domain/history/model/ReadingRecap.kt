@@ -65,7 +65,7 @@ data class RecapMangaInfo(
 data class RankedManga(
     val mangaId: Long,
     val finishedChapters: Int,
-    val seconds: Long,
+    val milliseconds: Long,
 )
 
 data class NamedCount(
@@ -76,25 +76,25 @@ data class NamedCount(
 data class DayBucket(
     val date: LocalDate,
     val finishedChapters: Int,
-    val seconds: Long,
+    val milliseconds: Long,
 )
 
 data class MonthBucket(
     val yearMonth: YearMonth,
     val finishedChapters: Int,
-    val seconds: Long,
+    val milliseconds: Long,
 )
 
 /**
  * Everything a monthly/yearly recap page can show, computed by
- * `ReadingRecapCalculator` from [HistoryEvent]s. Chapter counts include re-reads
- * (finished events), while [distinctChapters] counts each chapter once.
+ * `ReadingRecapCalculator` from [HistoryEvent]s. Chapter counts are distinct
+ * chapters finished in the period (re-reads and duplicate rows count once).
  */
 data class PeriodRecap(
     val period: RecapPeriod,
     val finishedChapters: Int,
     val distinctChapters: Int,
-    val totalSeconds: Long,
+    val totalMilliseconds: Long,
     val activeDays: Int,
     val distinctTitles: Int,
     val startedTitles: Int,
@@ -111,10 +111,10 @@ data class PeriodRecap(
     val keptUpTitles: Int,
     val keptUpMangaIds: List<Long>,
     val chaptersByDay: Map<LocalDate, Int>,
-    val secondsByDay: Map<LocalDate, Long>,
+    val millisecondsByDay: Map<LocalDate, Long>,
     val finishedByMonth: Map<YearMonth, Int>,
-    val secondsByMonth: Map<YearMonth, Long>,
+    val millisecondsByMonth: Map<YearMonth, Long>,
 ) {
     val isEmpty: Boolean
-        get() = finishedChapters == 0 && totalSeconds <= 0L
+        get() = finishedChapters == 0 && totalMilliseconds <= 0L
 }

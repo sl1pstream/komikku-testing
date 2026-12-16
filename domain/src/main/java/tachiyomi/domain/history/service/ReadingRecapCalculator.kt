@@ -21,8 +21,10 @@ import java.time.temporal.ChronoUnit
  *
  * Counting rules, shared by Statistics charts and the Recap story:
  * only [HistoryEventKind.READ] and [HistoryEventKind.BACKFILL] sessions count;
- * chapter counts come from sessions marked finished (re-reads count again);
- * time comes from every counted session, finished or not.
+ * chapter counts are *distinct* chapters finished — re-reading a chapter, or reading
+ * the same chapter again via a duplicate source row, counts once per period; time
+ * (in milliseconds, matching the reader's native unit) comes from every counted
+ * session, finished or not, re-reads included.
  */
 object ReadingRecapCalculator {
 
@@ -32,6 +34,22 @@ object ReadingRecapCalculator {
     private fun counting(events: List<HistoryEvent>): List<HistoryEvent> = events.filter {
         it.kind == HistoryEventKind.READ || it.kind == HistoryEventKind.BACKFILL
     }
+
+    /**
+     * Identity of a finished chapter for distinct counting: manga + chapter number when
+     * the number is recognized, so duplicate rows of the same chapter (another source or
+     * scanlator) and re-reads collapse into one. Unrecognized numbers fall back to the
+     * concrete chapter row.
+     */
+    private fun distinctChapterKey(event: HistoryEvent): String =
+        if (event.chapterNumber > 0.0) {
+            "n:${event.mangaId}:${event.chapterNumber}"
+        } else {
+            "c:${event.chapterId}"
+        }
+
+    private fun List<HistoryEvent>.distinctChapterCount(): Int =
+        map { distinctChapterKey(it) }.distinct().size
 
     fun calculate(
         events: List<HistoryEvent>,
@@ -47,20 +65,22 @@ object ReadingRecapCalculator {
         fun dateOf(event: HistoryEvent): LocalDate =
             Instant.ofEpochMilli(event.readAt).atZone(zone).toLocalDate()
 
-        val secondsByManga = inPeriod.groupingBy { it.mangaId }.fold(0L) { acc, e -> acc + e.seconds }
-        val finishedByManga = finished.groupingBy { it.mangaId }.eachCount()
+        val millisByManga = inPeriod.groupingBy { it.mangaId }.fold(0L) { acc, e -> acc + e.milliseconds }
+        val finishedByManga = finished.groupBy { it.mangaId }.mapValues { (_, mangaEvents) ->
+            mangaEvents.distinctChapterCount()
+        }
 
         val ranked = finishedByManga.entries
             .map { (mangaId, chapters) ->
                 RankedManga(
                     mangaId = mangaId,
                     finishedChapters = chapters,
-                    seconds = secondsByManga[mangaId] ?: 0L,
+                    milliseconds = millisByManga[mangaId] ?: 0L,
                 )
             }
             .sortedWith(
                 compareByDescending<RankedManga> { it.finishedChapters }
-                    .thenByDescending { it.seconds }
+                    .thenByDescending { it.milliseconds }
                     .thenBy { it.mangaId },
             )
 
@@ -81,25 +101,36 @@ object ReadingRecapCalculator {
             .filter { mangaInfos[it]?.completedAndCaughtUp == true }
             .sorted()
 
+        // Genres count distinct chapters too, so a re-read does not inflate taste.
         val genreCounts = mutableMapOf<String, Int>()
+        val seenGenreChapters = mutableSetOf<Pair<String, String>>()
         finished.forEach { event ->
+            val key = distinctChapterKey(event)
             mangaInfos[event.mangaId]?.genres
                 ?.flatMap { it.split(",") }
                 ?.map { it.trim() }
                 ?.filter { it.isNotEmpty() }
                 ?.distinct()
-                ?.forEach { genre -> genreCounts[genre] = (genreCounts[genre] ?: 0) + 1 }
+                ?.forEach { genre ->
+                    if (seenGenreChapters.add(genre to key)) {
+                        genreCounts[genre] = (genreCounts[genre] ?: 0) + 1
+                    }
+                }
         }
         val genres = genreCounts.entries
             .map { NamedCount(it.key, it.value) }
             .sortedWith(compareByDescending<NamedCount> { it.count }.thenBy { it.name })
 
-        val chaptersByDay = finished.groupingBy { dateOf(it) }.eachCount()
-        val secondsByDay = inPeriod.groupingBy { dateOf(it) }.fold(0L) { acc, e -> acc + e.seconds }
+        val chaptersByDay = finished.groupBy { dateOf(it) }
+            .mapValues { (_, dayEvents) -> dayEvents.distinctChapterCount() }
+        val millisecondsByDay = inPeriod.groupingBy { dateOf(it) }
+            .fold(0L) { acc, e -> acc + e.milliseconds }
         val activeDates = inPeriod.map { dateOf(it) }.distinct().sorted()
 
         val busiestWeekday = DayOfWeek.entries
-            .map { day -> day to finished.count { dateOf(it).dayOfWeek == day } }
+            .map { day ->
+                day to finished.filter { dateOf(it).dayOfWeek == day }.distinctChapterCount()
+            }
             .maxByOrNull { it.second }
             ?.takeIf { it.second > 0 }
             ?.first
@@ -122,11 +153,13 @@ object ReadingRecapCalculator {
             hour >= 22 || hour < 5
         }
 
+        val distinctFinished = finished.distinctChapterCount()
+
         return PeriodRecap(
             period = period,
-            finishedChapters = finished.size,
-            distinctChapters = finished.map { it.chapterId }.distinct().size,
-            totalSeconds = inPeriod.sumOf { it.seconds },
+            finishedChapters = distinctFinished,
+            distinctChapters = distinctFinished,
+            totalMilliseconds = inPeriod.sumOf { it.milliseconds },
             activeDays = activeDates.size,
             distinctTitles = inPeriod.map { it.mangaId }.distinct().size,
             startedTitles = startedTitles,
@@ -141,10 +174,11 @@ object ReadingRecapCalculator {
             keptUpTitles = keptUpMangaIds.size,
             keptUpMangaIds = keptUpMangaIds,
             chaptersByDay = chaptersByDay,
-            secondsByDay = secondsByDay,
-            finishedByMonth = finished.groupingBy { YearMonth.from(dateOf(it)) }.eachCount(),
-            secondsByMonth = inPeriod.groupingBy { YearMonth.from(dateOf(it)) }
-                .fold(0L) { acc, e -> acc + e.seconds },
+            millisecondsByDay = millisecondsByDay,
+            finishedByMonth = finished.groupBy { YearMonth.from(dateOf(it)) }
+                .mapValues { (_, monthEvents) -> monthEvents.distinctChapterCount() },
+            millisecondsByMonth = inPeriod.groupingBy { YearMonth.from(dateOf(it)) }
+                .fold(0L) { acc, e -> acc + e.milliseconds },
         )
     }
 
@@ -162,7 +196,7 @@ object ReadingRecapCalculator {
             MonthBucket(
                 yearMonth = month,
                 finishedChapters = recap.finishedChapters,
-                seconds = recap.totalSeconds,
+                milliseconds = recap.totalMilliseconds,
             )
         }
     }
@@ -178,14 +212,16 @@ object ReadingRecapCalculator {
         fun dateOf(event: HistoryEvent): LocalDate =
             Instant.ofEpochMilli(event.readAt).atZone(zone).toLocalDate()
 
-        val finishedByDay = all.filter { it.finished }.groupingBy { dateOf(it) }.eachCount()
-        val secondsByDay = all.groupingBy { dateOf(it) }.fold(0L) { acc, e -> acc + e.seconds }
+        val finishedByDay = all.filter { it.finished }.groupBy { dateOf(it) }
+            .mapValues { (_, dayEvents) -> dayEvents.distinctChapterCount() }
+        val millisecondsByDay = all.groupingBy { dateOf(it) }
+            .fold(0L) { acc, e -> acc + e.milliseconds }
         return (0 until days).map { offset ->
             val date = endDate.minusDays((days - 1 - offset).toLong())
             DayBucket(
                 date = date,
                 finishedChapters = finishedByDay[date] ?: 0,
-                seconds = secondsByDay[date] ?: 0L,
+                milliseconds = millisecondsByDay[date] ?: 0L,
             )
         }
     }

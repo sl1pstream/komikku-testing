@@ -133,11 +133,12 @@ class HistoryRepositoryImpl(
                     chapterId = historyEvent.chapterId,
                     mangaId = historyEvent.mangaId,
                     readAt = java.util.Date(historyEvent.readAt),
-                    seconds = historyEvent.seconds,
+                    milliseconds = historyEvent.milliseconds,
                     pages = historyEvent.pages.toLong(),
                     finished = historyEvent.finished,
                     kind = historyEvent.kind.name,
                     chapterUploadAt = historyEvent.chapterUploadAt,
+                    chapterNumber = historyEvent.chapterNumber,
                 )
             }
         } catch (e: Exception) {

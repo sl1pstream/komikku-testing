@@ -70,21 +70,23 @@ object HistoryMapper {
         chapterId: Long,
         mangaId: Long,
         readAt: Date,
-        seconds: Long,
+        milliseconds: Long,
         pages: Long,
         finished: Boolean,
         kind: String,
         chapterUploadAt: Long,
+        chapterNumber: Double,
     ): HistoryEvent = HistoryEvent(
         id = id,
         chapterId = chapterId,
         mangaId = mangaId,
         readAt = readAt.time,
-        seconds = seconds,
+        milliseconds = milliseconds,
         pages = pages.toInt(),
         finished = finished,
         kind = runCatching { HistoryEventKind.valueOf(kind) }.getOrDefault(HistoryEventKind.READ),
         chapterUploadAt = chapterUploadAt,
+        chapterNumber = chapterNumber,
     )
     // KMK <--
 }

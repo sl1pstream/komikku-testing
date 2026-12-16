@@ -21,18 +21,20 @@ class ReadingRecapCalculatorTest {
         chapterId: Long,
         mangaId: Long,
         date: LocalDate,
-        seconds: Long = 600,
+        milliseconds: Long = 600,
         finished: Boolean = true,
         kind: HistoryEventKind = HistoryEventKind.READ,
         uploadDate: LocalDate? = null,
         hour: Int = 12,
+        chapterNumber: Double = chapterId.toDouble(),
     ): HistoryEvent {
         val readAt = date.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
         return HistoryEvent(
             chapterId = chapterId,
             mangaId = mangaId,
             readAt = readAt,
-            seconds = seconds,
+            milliseconds = milliseconds,
+            chapterNumber = chapterNumber,
             finished = finished,
             kind = kind,
             chapterUploadAt = uploadDate?.atStartOfDay(zone)?.toInstant()?.toEpochMilli() ?: 0L,
@@ -48,8 +50,8 @@ class ReadingRecapCalculatorTest {
     fun `counts finished chapters and time, including partial session time`() {
         val events = listOf(
             event(10, 1, LocalDate.of(2026, 12, 1)),
-            event(11, 1, LocalDate.of(2026, 12, 1), seconds = 300),
-            event(12, 1, LocalDate.of(2026, 12, 2), seconds = 900, finished = false),
+            event(11, 1, LocalDate.of(2026, 12, 1), milliseconds = 300),
+            event(12, 1, LocalDate.of(2026, 12, 2), milliseconds = 900, finished = false),
             event(13, 2, LocalDate.of(2026, 11, 30)),
         )
 
@@ -62,7 +64,7 @@ class ReadingRecapCalculatorTest {
 
         recap.finishedChapters shouldBe 2
         recap.distinctChapters shouldBe 2
-        recap.totalSeconds shouldBe 1800
+        recap.totalMilliseconds shouldBe 1800
         recap.distinctTitles shouldBe 1
         recap.activeDays shouldBe 2
         recap.completedMangaIds shouldBe listOf(1L)
@@ -71,7 +73,7 @@ class ReadingRecapCalculatorTest {
     }
 
     @Test
-    fun `re-reads count as chapters again but once as distinct`() {
+    fun `re-reads count once as distinct chapters, time still accumulates`() {
         val events = listOf(
             event(10, 1, LocalDate.of(2026, 12, 1)),
             event(10, 1, LocalDate.of(2026, 12, 20)),
@@ -84,8 +86,9 @@ class ReadingRecapCalculatorTest {
             zone,
         )
 
-        recap.finishedChapters shouldBe 2
+        recap.finishedChapters shouldBe 1
         recap.distinctChapters shouldBe 1
+        recap.totalMilliseconds shouldBe 1200
         recap.longestStreakDays shouldBe 1
     }
 
@@ -105,7 +108,7 @@ class ReadingRecapCalculatorTest {
         )
 
         recap.finishedChapters shouldBe 1
-        recap.totalSeconds shouldBe 600
+        recap.totalMilliseconds shouldBe 600
     }
 
     @Test
@@ -162,6 +165,25 @@ class ReadingRecapCalculatorTest {
 
         recap.longestStreakDays shouldBe 3
         recap.nightOwlShare shouldBe 0.25
+    }
+
+    @Test
+    fun `duplicate source rows of the same chapter count once`() {
+        val events = listOf(
+            event(10, 1, LocalDate.of(2026, 12, 1), chapterNumber = 42.0),
+            event(99, 1, LocalDate.of(2026, 12, 2), chapterNumber = 42.0),
+            event(100, 1, LocalDate.of(2026, 12, 2), chapterNumber = 43.0),
+        )
+
+        val recap = ReadingRecapCalculator.calculate(
+            events,
+            infos,
+            RecapPeriod.Month(YearMonth.of(2026, 12)),
+            zone,
+        )
+
+        recap.finishedChapters shouldBe 2
+        recap.rankedTitles.first().finishedChapters shouldBe 2
     }
 
     @Test
