@@ -6,6 +6,7 @@ import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import tachiyomi.domain.history.model.HistoryEvent
 import tachiyomi.domain.history.model.HistoryEventKind
+import tachiyomi.domain.history.model.NamedCount
 import tachiyomi.domain.history.model.RecapMangaInfo
 import tachiyomi.domain.history.model.RecapPeriod
 import java.time.LocalDate
@@ -257,6 +258,30 @@ class ReadingRecapCalculatorTest {
 
         recap.rankedTitles.first().mangaId shouldBe 4L
         recap.rankedTitles.first().finishedChapters shouldBe 2
+    }
+
+    @Test
+    fun `genre casing variants merge and capitalize`() {
+        val caseInfos = infos + (
+            3L to RecapMangaInfo(3L, "Series Three", listOf("action, fantasy"), false)
+            )
+        val events = listOf(
+            event(10, 1, LocalDate.of(2026, 12, 1)),
+            event(20, 3, LocalDate.of(2026, 12, 1)),
+        )
+
+        val recap = ReadingRecapCalculator.calculate(
+            events,
+            caseInfos,
+            RecapPeriod.Month(YearMonth.of(2026, 12)),
+            zone,
+        )
+
+        recap.genres shouldBe listOf(
+            NamedCount("Action", 2),
+            NamedCount("Adventure", 1),
+            NamedCount("Fantasy", 1),
+        )
     }
 
     @Test
