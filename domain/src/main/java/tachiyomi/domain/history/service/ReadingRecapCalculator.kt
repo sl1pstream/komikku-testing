@@ -43,13 +43,23 @@ object ReadingRecapCalculator {
      * qualifiers ("(Official)") and punctuation are ignored; titles that normalize
      * to nothing (e.g. non-Latin scripts) stay per-entry.
      */
+    private val titleSuffixWords = setOf(
+        "manhwa", "manhua", "manga", "webtoon", "official", "digital", "color", "colour", "colored", "coloured",
+    )
+
     private fun titleGroupKey(title: String): String {
-        return title.lowercase(Locale.ROOT)
+        val words = title.lowercase(Locale.ROOT)
             .replace(Regex("\\([^)]*\\)"), " ")
             .replace(Regex("\\[[^]]*]"), " ")
             .replace(Regex("[^a-z0-9]+"), " ")
             .trim()
-            .replace(Regex("\\s+"), " ")
+            .split(Regex("\\s+"))
+            .filter { it.isNotEmpty() }
+        // Drop trailing format/source words ("... Manhwa", "... Official") repeatedly
+        // so entries of the same series from different sources still group together.
+        var end = words.size
+        while (end > 1 && words[end - 1] in titleSuffixWords) end--
+        return words.take(end).joinToString(" ")
     }
 
     private fun groupKeyOf(mangaId: Long, mangaInfos: Map<Long, RecapMangaInfo>): String {
