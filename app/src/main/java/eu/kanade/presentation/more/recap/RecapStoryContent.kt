@@ -132,6 +132,7 @@ private suspend fun loadCoverColors(
     context: Context,
     mangaById: Map<Long, Manga>,
     mangaIds: List<Long>,
+    trackerCoverUrls: Map<Long, String> = emptyMap(),
 ): Map<Long, Int> = withContext(Dispatchers.IO) {
     val loader = context.imageLoader
     mangaIds.map { mangaId ->
@@ -146,14 +147,25 @@ private suspend fun loadCoverColors(
                         .build(),
                 ).image?.asDrawable(context.resources)
                 drawable?.getBitmapOrNull()?.let { averageCoverColor(it) }
-            }.getOrNull()
+            }.getOrNull() ?: trackerCoverUrls[mangaId]?.let { trackerUrl ->
+                runCatching {
+                    val drawable = loader.execute(
+                        ImageRequest.Builder(context)
+                            .data(trackerUrl)
+                            .allowHardware(false)
+                            .size(200)
+                            .build(),
+                    ).image?.asDrawable(context.resources)
+                    drawable?.getBitmapOrNull()?.let { averageCoverColor(it) }
+                }.getOrNull()
+            }
             color?.let { mangaId to it }
         }
     }.awaitAll().filterNotNull().toMap()
 }
 
 @Composable
-private fun CoverBackdrop(manga: Manga?, seed: Color) {
+private fun CoverBackdrop(manga: Manga?, seed: Color, trackerCoverUrl: String? = null) {
     if (manga == null) return
     Box(modifier = Modifier.fillMaxSize()) {
         coil3.compose.SubcomposeAsyncImage(
@@ -165,20 +177,29 @@ private fun CoverBackdrop(manga: Manga?, seed: Color) {
                 .alpha(0.32f),
             error = {
                 // KMK -->
-                // Show a visible placeholder instead of a blank backdrop when the
-                // cover cannot be loaded (e.g. auth-required sources).
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(seed.copy(alpha = 0.35f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = androidx.compose.ui.res.painterResource(eu.kanade.tachiyomi.R.drawable.cover_error_vector),
+                // Fall back to the tracker cover when the entry's own cover cannot
+                // load; otherwise show a visible placeholder instead of a blank.
+                if (!trackerCoverUrl.isNullOrBlank()) {
+                    coil3.compose.AsyncImage(
+                        model = trackerCoverUrl,
                         contentDescription = null,
-                        tint = seed,
-                        modifier = Modifier.size(72.dp),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
                     )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(seed.copy(alpha = 0.35f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = androidx.compose.ui.res.painterResource(eu.kanade.tachiyomi.R.drawable.cover_error_vector),
+                            contentDescription = null,
+                            tint = seed,
+                            modifier = Modifier.size(72.dp),
+                        )
+                    }
                 }
                 // KMK <--
             },
@@ -247,7 +268,7 @@ fun RecapStoryContent(
                 data.recap.keptUpMangaIds.take(2)
             ).distinct()
         if (ids.isNotEmpty()) {
-            coverColors = loadCoverColors(context, data.mangaById, ids).toImmutableMap()
+            coverColors = loadCoverColors(context, data.mangaById, ids, data.trackerCoverUrls).toImmutableMap()
         }
     }
     val genreRepresentatives = remember(data) {
@@ -400,6 +421,7 @@ fun RecapStoryContent(
                             val targetRelevantId = relevantMangaId(targetPage, data.recap)
                             CoverBackdrop(
                                 manga = targetRelevantId?.let { enrichedData.mangaById[it] },
+                                trackerCoverUrl = targetRelevantId?.let { enrichedData.trackerCoverUrls[it] },
                                 seed = enrichedData.coverColors[targetRelevantId]
                                     ?.let { Color(it) }
                                     ?: seedColor,
