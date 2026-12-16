@@ -231,6 +231,35 @@ class ReadingRecapCalculatorTest {
     }
 
     @Test
+    fun `library entry represents group even with no in-period reads`() {
+        // Entry 1 (not in library, dead-mirror source) read the chapters in period;
+        // entry 4 is the same series in the library with a cached cover.
+        val dupInfos = infos + (
+            4L to RecapMangaInfo(
+                4L,
+                "Series One",
+                listOf("Action"),
+                completedAndCaughtUp = false,
+                isLibrary = true,
+            )
+            )
+        val events = listOf(
+            event(10, 1, LocalDate.of(2026, 12, 1), chapterNumber = 42.0),
+            event(11, 1, LocalDate.of(2026, 12, 1), chapterNumber = 43.0),
+        )
+
+        val recap = ReadingRecapCalculator.calculate(
+            events,
+            dupInfos,
+            RecapPeriod.Month(YearMonth.of(2026, 12)),
+            zone,
+        )
+
+        recap.rankedTitles.first().mangaId shouldBe 4L
+        recap.rankedTitles.first().finishedChapters shouldBe 2
+    }
+
+    @Test
     fun `calculateStats matches individual calculations`() {
         val events = listOf(
             event(10, 1, LocalDate.of(2026, 12, 1)),
