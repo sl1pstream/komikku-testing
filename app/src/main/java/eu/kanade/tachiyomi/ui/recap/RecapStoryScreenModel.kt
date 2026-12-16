@@ -35,6 +35,7 @@ class RecapStoryScreenModel(
             val mangaInfos = libraryManga.associate { entry ->
                 entry.manga.id to RecapMangaInfo(
                     mangaId = entry.manga.id,
+                    title = entry.manga.title,
                     genres = entry.manga.genre ?: emptyList(),
                     completedAndCaughtUp = entry.manga.status.toInt() == SManga.COMPLETED &&
                         entry.unreadCount == 0L,
