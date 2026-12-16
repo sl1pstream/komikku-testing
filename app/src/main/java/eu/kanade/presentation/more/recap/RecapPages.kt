@@ -1,5 +1,7 @@
 package eu.kanade.presentation.more.recap
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,9 +19,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -27,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.tachiyomi.R
+import kotlinx.coroutines.launch
 import tachiyomi.domain.history.model.RecapPeriod
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
@@ -52,8 +59,29 @@ fun recapPeriodHeadline(period: RecapPeriod): String {
     }
 }
 
-private fun formatHours(seconds: Long): String {
-    return String.format(Locale.getDefault(), "%.1f", seconds / 3600.0)
+private fun formatHours(milliseconds: Long): String {
+    return String.format(Locale.getDefault(), "%.1f", milliseconds / 3_600_000.0)
+}
+
+/** Fades/slides content in when it first appears; used to stagger story rows. */
+@Composable
+private fun Modifier.fadeInOnAppear(delayMs: Int = 0): Modifier {
+    val alpha = remember { Animatable(0f) }
+    val offsetY = remember { Animatable(24f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.coroutineScope {
+            launch {
+                alpha.animateTo(1f, tween(durationMillis = 350, delayMillis = delayMs))
+            }
+            launch {
+                offsetY.animateTo(0f, tween(durationMillis = 350, delayMillis = delayMs))
+            }
+        }
+    }
+    return this.graphicsLayer {
+        this.alpha = alpha.value
+        translationY = offsetY.value
+    }
 }
 
 @Composable
@@ -142,8 +170,21 @@ fun RecapNumbersPage(data: RecapStoryData, modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            BigStat(recap.finishedChapters.toString(), stringResource(KMR.strings.recap_chapters))
-            BigStat(formatHours(recap.totalSeconds), stringResource(KMR.strings.recap_hours_read))
+            val animatedChapters by androidx.compose.animation.core.animateIntAsState(
+                targetValue = recap.finishedChapters,
+                animationSpec = tween(durationMillis = 900),
+                label = "recapChapters",
+            )
+            val animatedHours by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = recap.totalMilliseconds / 3_600_000f,
+                animationSpec = tween(durationMillis = 900),
+                label = "recapHours",
+            )
+            BigStat(animatedChapters.toString(), stringResource(KMR.strings.recap_chapters))
+            BigStat(
+                String.format(Locale.getDefault(), "%.1f", animatedHours),
+                stringResource(KMR.strings.recap_hours_read),
+            )
         }
         Spacer(Modifier.height(32.dp))
         Row(
@@ -222,7 +263,9 @@ fun RecapTopFivePage(data: RecapStoryData, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(28.dp))
         data.recap.rankedTitles.take(5).forEachIndexed { index, ranked ->
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fadeInOnAppear(delayMs = index * 110),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -242,6 +285,14 @@ fun RecapTopFivePage(data: RecapStoryData, modifier: Modifier = Modifier) {
                         modifier = Modifier.weight(1f),
                     )
                 } else {
+                    Box(
+                        modifier = Modifier
+                            .width(44.dp)
+                            .height(66.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                    )
+                    Spacer(Modifier.width(12.dp))
                     Spacer(Modifier.weight(1f))
                 }
                 Text(
@@ -266,9 +317,11 @@ fun RecapTastePage(data: RecapStoryData, modifier: Modifier = Modifier) {
     ) {
         PageTitle(stringResource(KMR.strings.recap_taste))
         Spacer(Modifier.height(28.dp))
-        genres.forEach { genre ->
+        genres.forEachIndexed { index, genre ->
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fadeInOnAppear(delayMs = index * 110),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -497,7 +550,7 @@ fun RecapCardPage(data: RecapStoryData, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             BigStat(recap.finishedChapters.toString(), stringResource(KMR.strings.recap_chapters))
-            BigStat(formatHours(recap.totalSeconds), stringResource(KMR.strings.recap_hours_read))
+            BigStat(formatHours(recap.totalMilliseconds), stringResource(KMR.strings.recap_hours_read))
             BigStat(recap.distinctTitles.toString(), stringResource(KMR.strings.recap_titles))
         }
         recap.rankedTitles.firstOrNull()?.let { top ->

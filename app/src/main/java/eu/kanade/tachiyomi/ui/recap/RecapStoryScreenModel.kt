@@ -14,6 +14,7 @@ import tachiyomi.domain.history.model.RecapMangaInfo
 import tachiyomi.domain.history.model.RecapPeriod
 import tachiyomi.domain.history.service.ReadingRecapCalculator
 import tachiyomi.domain.manga.interactor.GetLibraryManga
+import tachiyomi.domain.manga.interactor.GetManga
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.ZoneId
@@ -22,6 +23,7 @@ class RecapStoryScreenModel(
     private val period: RecapPeriod,
     private val getHistoryEvents: GetHistoryEvents = Injekt.get(),
     private val getLibraryManga: GetLibraryManga = Injekt.get(),
+    private val getManga: GetManga = Injekt.get(),
 ) : StateScreenModel<RecapStoryState>(RecapStoryState.Loading) {
 
     init {
@@ -52,6 +54,27 @@ class RecapStoryScreenModel(
                 zone,
             )
 
+            // Rankings can include titles that are no longer in the library (removed
+            // entries, read-but-never-favorited). Fetch those directly so their pages
+            // show a cover and title instead of a blank row; titles that no longer
+            // exist at all are dropped from the ranked/completed/kept-up lists.
+            val mangaById = libraryManga.associate { it.manga.id to it.manga }.toMutableMap()
+            val wantedIds = (
+                recap.rankedTitles.map { it.mangaId } +
+                    recap.completedMangaIds +
+                    recap.keptUpMangaIds
+                ).distinct()
+            wantedIds.filter { it !in mangaById }.forEach { mangaId ->
+                getManga.await(mangaId)?.let { mangaById[mangaId] = it }
+            }
+            val availableRecap = recap.copy(
+                rankedTitles = recap.rankedTitles.filter { it.mangaId in mangaById },
+                completedMangaIds = recap.completedMangaIds.filter { it in mangaById },
+                keptUpMangaIds = recap.keptUpMangaIds.filter { it in mangaById },
+            ).let {
+                it.copy(keptUpTitles = it.keptUpMangaIds.size)
+            }
+
             val (start, end) = period.range(zone)
             val hasBackfill = events.any { event ->
                 event.kind == HistoryEventKind.BACKFILL &&
@@ -61,11 +84,9 @@ class RecapStoryScreenModel(
             mutableState.update {
                 RecapStoryState.Success(
                     RecapStoryData(
-                        recap = recap,
+                        recap = availableRecap,
                         previous = previous,
-                        mangaById = libraryManga
-                            .associate { it.manga.id to it.manga }
-                            .toImmutableMap(),
+                        mangaById = mangaById.toImmutableMap(),
                         hasBackfillData = hasBackfill,
                     ),
                 )

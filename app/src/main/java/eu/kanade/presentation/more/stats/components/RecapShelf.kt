@@ -88,7 +88,7 @@ private fun RowScope.RecapTile(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = String.format(Locale.getDefault(), "%.1f h", recap.totalSeconds / 3600.0),
+                text = String.format(Locale.getDefault(), "%.1f h", recap.totalMilliseconds / 3_600_000.0),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
