@@ -14,8 +14,6 @@ data class RecapStoryData(
     val hasBackfillData: Boolean,
     /** Average ARGB color sampled from each cover, keyed by manga id (for page accents). */
     val coverColors: ImmutableMap<Long, Int> = kotlinx.collections.immutable.persistentMapOf(),
-    /** Tracker cover URLs keyed by representative manga id, for entries whose own cover cannot load. */
-    val trackerCoverUrls: ImmutableMap<Long, String> = kotlinx.collections.immutable.persistentMapOf(),
     /** First ranked manga representing each genre name (for Taste page imagery). */
     val genreRepresentatives: ImmutableMap<String, Long> = kotlinx.collections.immutable.persistentMapOf(),
 )

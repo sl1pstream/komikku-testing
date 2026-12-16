@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,13 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.SubcomposeAsyncImage
+import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.tachiyomi.R
 import kotlinx.coroutines.launch
 import tachiyomi.domain.history.model.RecapPeriod
@@ -120,7 +116,7 @@ private fun CoverStrip(data: RecapStoryData, mangaIds: List<Long>, coverWidth: a
     ) {
         mangaIds.forEach { mangaId ->
             data.mangaById[mangaId]?.let { manga ->
-                RecapCover(manga = manga, trackerCoverUrl = data.trackerCoverUrls[manga.id], modifier = Modifier.width(coverWidth))
+                MangaCover.Book(data = manga.asMangaCover(), modifier = Modifier.width(coverWidth))
             }
         }
     }
@@ -168,67 +164,6 @@ private fun MangaTitle(manga: Manga?) {
         textAlign = TextAlign.Center,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-    )
-}
-
-@Composable
-private fun RecapCoverPlaceholder() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.cover_error_vector),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(32.dp),
-        )
-    }
-}
-
-/**
- * Cover for a recap title: the entry's own cover first (cached/library path in
- * the fetcher), falling back to a tracker cover URL when that fails to load
- * (e.g. a dead source mirror for a non-library entry).
- */
-@Composable
-private fun RecapCover(
-    manga: Manga,
-    trackerCoverUrl: String?,
-    modifier: Modifier = Modifier,
-) {
-    SubcomposeAsyncImage(
-        model = manga.asMangaCover(),
-        contentDescription = manga.title,
-        contentScale = ContentScale.Crop,
-        modifier = modifier
-            .aspectRatio(2f / 3f)
-            .clip(MaterialTheme.shapes.extraSmall),
-        loading = {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp))
-            }
-        },
-        error = {
-            if (!trackerCoverUrl.isNullOrBlank()) {
-                SubcomposeAsyncImage(
-                    model = trackerCoverUrl,
-                    contentDescription = manga.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                    error = { RecapCoverPlaceholder() },
-                    success = { },
-                )
-            } else {
-                RecapCoverPlaceholder()
-            }
-        },
-        success = { },
     )
 }
 
@@ -356,7 +291,7 @@ fun RecapMostReadPage(data: RecapStoryData, modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(20.dp))
         if (manga != null) {
-            RecapCover(manga = manga, trackerCoverUrl = data.trackerCoverUrls[manga.id], modifier = Modifier.width(180.dp))
+            MangaCover.Book(data = manga.asMangaCover(), modifier = Modifier.width(180.dp))
             Spacer(Modifier.height(20.dp))
             MangaTitle(manga)
             Spacer(Modifier.height(8.dp))
@@ -396,7 +331,7 @@ fun RecapTopFivePage(data: RecapStoryData, modifier: Modifier = Modifier) {
                 )
                 val manga = data.mangaById[ranked.mangaId]
                 if (manga != null) {
-                    RecapCover(manga = manga, trackerCoverUrl = data.trackerCoverUrls[manga.id], modifier = Modifier.width(44.dp))
+                    MangaCover.Book(data = manga.asMangaCover(), modifier = Modifier.width(44.dp))
                     Spacer(Modifier.width(12.dp))
                     Text(
                         text = manga.title,
@@ -448,7 +383,7 @@ fun RecapTastePage(data: RecapStoryData, modifier: Modifier = Modifier) {
                 data.genreRepresentatives[genre.name]
                     ?.let { data.mangaById[it] }
                     ?.let { manga ->
-                        RecapCover(manga = manga, trackerCoverUrl = data.trackerCoverUrls[manga.id], modifier = Modifier.width(36.dp))
+                        MangaCover.Book(data = manga.asMangaCover(), modifier = Modifier.width(36.dp))
                         Spacer(Modifier.width(10.dp))
                     }
                 Text(
@@ -504,7 +439,7 @@ fun RecapCompletedPage(data: RecapStoryData, modifier: Modifier = Modifier) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 rowIds.forEach { mangaId ->
                     data.mangaById[mangaId]?.let { manga ->
-                        RecapCover(manga = manga, trackerCoverUrl = data.trackerCoverUrls[manga.id], modifier = Modifier.width(92.dp))
+                        MangaCover.Book(data = manga.asMangaCover(), modifier = Modifier.width(92.dp))
                     }
                 }
             }
@@ -643,7 +578,7 @@ fun RecapKeptUpPage(data: RecapStoryData, modifier: Modifier = Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             recap.keptUpMangaIds.take(4).forEach { mangaId ->
                 data.mangaById[mangaId]?.let { manga ->
-                    RecapCover(manga = manga, trackerCoverUrl = data.trackerCoverUrls[manga.id], modifier = Modifier.width(72.dp))
+                    MangaCover.Book(data = manga.asMangaCover(), modifier = Modifier.width(72.dp))
                 }
             }
         }
