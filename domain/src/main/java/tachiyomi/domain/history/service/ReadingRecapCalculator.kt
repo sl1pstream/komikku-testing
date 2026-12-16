@@ -108,14 +108,14 @@ object ReadingRecapCalculator {
             .sortedWith(compareByDescending<Map.Entry<LocalDate, Int>> { it.value }.thenBy { it.key })
             .firstOrNull()
 
-        val keptUp = finished
+        val keptUpMangaIds = finished
             .filter { event ->
                 event.chapterUploadAt > 0 &&
                     event.readAt - event.chapterUploadAt in 0..KEPT_UP_WINDOW_MS
             }
             .map { it.mangaId }
             .distinct()
-            .size
+            .sorted()
 
         val nightSessions = inPeriod.count { event ->
             val hour = Instant.ofEpochMilli(event.readAt).atZone(zone).hour
@@ -138,7 +138,8 @@ object ReadingRecapCalculator {
             busiestDay = busiestDayEntry?.key,
             busiestDayChapters = busiestDayEntry?.value ?: 0,
             nightOwlShare = if (inPeriod.isEmpty()) 0.0 else nightSessions.toDouble() / inPeriod.size,
-            keptUpTitles = keptUp,
+            keptUpTitles = keptUpMangaIds.size,
+            keptUpMangaIds = keptUpMangaIds,
             chaptersByDay = chaptersByDay,
             secondsByDay = secondsByDay,
             finishedByMonth = finished.groupingBy { YearMonth.from(dateOf(it)) }.eachCount(),

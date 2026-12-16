@@ -109,6 +109,7 @@ data class PeriodRecap(
     val nightOwlShare: Double,
     /** Titles with a chapter finished within two weeks of its upload in this period. */
     val keptUpTitles: Int,
+    val keptUpMangaIds: List<Long>,
     val chaptersByDay: Map<LocalDate, Int>,
     val secondsByDay: Map<LocalDate, Long>,
     val finishedByMonth: Map<YearMonth, Int>,
