@@ -951,11 +951,12 @@ class ReaderViewModel @JvmOverloads constructor(
                         mangaId = readerChapter.chapter.manga_id ?: 0L,
                         readAt = endTime.time,
                         // One forgotten-open reader must not skew a whole recap.
-                        seconds = sessionReadDuration.coerceIn(0, MAX_EVENT_SESSION_MS),
+                        milliseconds = sessionReadDuration.coerceIn(0, MAX_EVENT_SESSION_MS),
                         pages = readerChapter.pages?.size ?: 0,
                         finished = finished,
                         kind = HistoryEventKind.READ,
                         chapterUploadAt = readerChapter.chapter.date_upload,
+                        chapterNumber = readerChapter.chapter.chapter_number.toDouble(),
                     ),
                 )
             }

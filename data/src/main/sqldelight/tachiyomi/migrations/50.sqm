@@ -1,0 +1,8 @@
+-- KMK -->
+-- Durations were stored under a `seconds` column name but the reader (and legacy
+-- history.time_read) records milliseconds, inflating recap hours 1000x. Rename the
+-- column to match its unit, and snapshot chapter_number so recap counting can
+-- collapse re-reads and duplicate source rows of the same chapter into one.
+ALTER TABLE history_event RENAME COLUMN seconds TO milliseconds;
+ALTER TABLE history_event ADD COLUMN chapter_number REAL NOT NULL DEFAULT 0;
+-- KMK <--
