@@ -37,18 +37,16 @@ class RecapStoryScreenModel(
 
             val (mangaInfos, fetchedMangaById) = buildRecapMangaData(libraryManga, events, getManga)
 
-            val recap = ReadingRecapCalculator.calculate(events, mangaInfos, period, zone)
+            val (recap, previous) = ReadingRecapCalculator.calculatePeriods(
+                events,
+                mangaInfos,
+                zone,
+                listOf(period, period.previous()),
+            )
             if (recap.isEmpty) {
                 mutableState.update { RecapStoryState.Empty }
                 return@launch
             }
-
-            val previous = ReadingRecapCalculator.calculate(
-                events,
-                mangaInfos,
-                period.previous(),
-                zone,
-            )
 
             // Rankings can include titles that no longer exist at all; drop those
             // from the ranked/completed/kept-up lists (helper already fetched every

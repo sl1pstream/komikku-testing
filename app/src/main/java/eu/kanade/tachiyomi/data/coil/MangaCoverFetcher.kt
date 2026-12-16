@@ -224,6 +224,11 @@ class MangaCoverFetcher(
         val client = sourceLazy.value?.client ?: callFactoryLazy.value
         val response = client.newCall(newRequest()).await()
         if (!response.isSuccessful && response.code != HTTP_NOT_MODIFIED) {
+            // KMK -->
+            logcat(LogPriority.ERROR) {
+                "Cover fetch failed HTTP ${response.code} for manga ${mangaCover.mangaId} source ${mangaCover.sourceId}"
+            }
+            // KMK <--
             response.close()
             throw IOException(response.message)
         }

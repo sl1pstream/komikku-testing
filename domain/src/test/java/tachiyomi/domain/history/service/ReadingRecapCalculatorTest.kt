@@ -231,6 +231,23 @@ class ReadingRecapCalculatorTest {
     }
 
     @Test
+    fun `calculateStats matches individual calculations`() {
+        val events = listOf(
+            event(10, 1, LocalDate.of(2026, 12, 1)),
+            event(20, 2, LocalDate.of(2026, 6, 15)),
+        )
+
+        val stats = ReadingRecapCalculator.calculateStats(events, infos, zone, LocalDate.of(2026, 12, 20))
+
+        stats.monthRecap.finishedChapters shouldBe
+            ReadingRecapCalculator.calculate(events, infos, RecapPeriod.Month(YearMonth.of(2026, 12)), zone)
+                .finishedChapters
+        stats.yearRecap.finishedChapters shouldBe 2
+        stats.monthlySeries.last().finishedChapters shouldBe 1
+        stats.dailySeries.last().date shouldBe LocalDate.of(2026, 12, 20)
+    }
+
+    @Test
     fun `monthly series includes zero months oldest first`() {
         val events = listOf(event(10, 1, LocalDate.of(2026, 12, 1)))
 
