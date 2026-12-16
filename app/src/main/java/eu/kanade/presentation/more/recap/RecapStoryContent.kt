@@ -2,6 +2,7 @@ package eu.kanade.presentation.more.recap
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.view.PixelCopy
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -67,7 +68,10 @@ import eu.kanade.tachiyomi.data.saver.Location
 import eu.kanade.tachiyomi.util.system.getBitmapOrNull
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import tachiyomi.domain.history.model.PeriodRecap
 import tachiyomi.domain.history.model.RecapPeriod
@@ -76,6 +80,7 @@ import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
 import java.util.Locale
+import kotlin.coroutines.resume
 import android.graphics.Color as AndroidColor
 
 private fun pageDurationMs(page: RecapStoryPage): Long = when (page) {
@@ -128,20 +133,22 @@ private suspend fun loadCoverColors(
     mangaIds: List<Long>,
 ): Map<Long, Int> = withContext(Dispatchers.IO) {
     val loader = context.imageLoader
-    mangaIds.mapNotNull { mangaId ->
-        val manga = mangaById[mangaId] ?: return@mapNotNull null
-        val color = runCatching {
-            val drawable = loader.execute(
-                ImageRequest.Builder(context)
-                    .data(manga.asMangaCover())
-                    .allowHardware(false)
-                    .size(200)
-                    .build(),
-            ).image?.asDrawable(context.resources)
-            drawable?.getBitmapOrNull()?.let { averageCoverColor(it) }
-        }.getOrNull()
-        color?.let { mangaId to it }
-    }.toMap()
+    mangaIds.map { mangaId ->
+        async {
+            val manga = mangaById[mangaId] ?: return@async null
+            val color = runCatching {
+                val drawable = loader.execute(
+                    ImageRequest.Builder(context)
+                        .data(manga.asMangaCover())
+                        .allowHardware(false)
+                        .size(200)
+                        .build(),
+                ).image?.asDrawable(context.resources)
+                drawable?.getBitmapOrNull()?.let { averageCoverColor(it) }
+            }.getOrNull()
+            color?.let { mangaId to it }
+        }
+    }.awaitAll().filterNotNull().toMap()
 }
 
 @Composable
@@ -215,9 +222,9 @@ fun RecapStoryContent(
     var coverColors by remember(data) { mutableStateOf(data.coverColors) }
     LaunchedEffect(data) {
         val ids = (
-            data.recap.rankedTitles.map { it.mangaId } +
-                data.recap.completedMangaIds +
-                data.recap.keptUpMangaIds
+            data.recap.rankedTitles.take(6).map { it.mangaId } +
+                data.recap.completedMangaIds.take(2) +
+                data.recap.keptUpMangaIds.take(2)
             ).distinct()
         if (ids.isNotEmpty()) {
             coverColors = loadCoverColors(context, data.mangaById, ids).toImmutableMap()
@@ -273,28 +280,46 @@ fun RecapStoryContent(
     val savedMessage = stringResource(KMR.strings.recap_saved)
     val failedMessage = stringResource(KMR.strings.recap_save_failed)
 
+    suspend fun capturePageBitmap(): Bitmap? = suspendCancellableCoroutine { cont ->
+        val width = localView.width.coerceAtLeast(1)
+        val height = localView.height.coerceAtLeast(1)
+        fun crop(src: Bitmap): Bitmap {
+            val controlsHeightPx = statusTopPx + densityValue.run { 67.dp.roundToPx() }
+            val cropped = if (controlsHeightPx in 0 until src.height) {
+                Bitmap.createBitmap(src, 0, controlsHeightPx, src.width, src.height - controlsHeightPx)
+            } else {
+                src
+            }
+            if (cropped !== src) src.recycle()
+            return cropped
+        }
+        val full = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val request = PixelCopy.Request.Builder
+            .ofWindow(localView)
+            .setDestinationBitmap(full)
+            .build()
+        PixelCopy.request(request, androidx.core.content.ContextCompat.getMainExecutor(context)) { result ->
+            if (!cont.isActive) return@request
+            if (result.status == PixelCopy.SUCCESS) {
+                cont.resume(crop(result.bitmap ?: full))
+            } else {
+                val fallback = runCatching {
+                    val software = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    localView.draw(android.graphics.Canvas(software))
+                    software
+                }.getOrNull()
+                full.recycle()
+                cont.resume(fallback?.let { crop(it) })
+            }
+        }
+    }
+
     fun saveCurrentPage() {
         scope.launch {
-            // Capture by drawing the hosting compose view, then crop away the
-            // progress segments/buttons overlay at the top (status inset + the
-            // 8dp + 3dp + 48dp + 8dp controls column). GraphicsLayer snapshots
-            // in this Compose version produced blank images, hence the View path.
-            val bitmap = runCatching {
-                val full = Bitmap.createBitmap(
-                    localView.width,
-                    localView.height,
-                    Bitmap.Config.ARGB_8888,
-                )
-                localView.draw(android.graphics.Canvas(full))
-                val controlsHeightPx = statusTopPx + densityValue.run { 67.dp.roundToPx() }
-                val cropped = if (controlsHeightPx in 0 until full.height) {
-                    Bitmap.createBitmap(full, 0, controlsHeightPx, full.width, full.height - controlsHeightPx)
-                } else {
-                    full
-                }
-                if (cropped !== full) full.recycle()
-                cropped
-            }.getOrNull()
+            // Capture with PixelCopy (handles hardware-accelerated cover bitmaps,
+            // which software View.draw rejects on image-heavy pages), falling back
+            // to a software draw. Crop away the progress/buttons overlay.
+            val bitmap = capturePageBitmap()
             if (bitmap == null) {
                 Toast.makeText(context, failedMessage, Toast.LENGTH_SHORT).show()
                 return@launch
