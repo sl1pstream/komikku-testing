@@ -28,6 +28,7 @@ import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_NON_R
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.GetReadMangaNotInLibraryView
+import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.model.Track
 import tachiyomi.source.local.isLocal
@@ -46,6 +47,7 @@ class StatsScreenModel(
     // KMK -->
     private val getHistoryEvents: GetHistoryEvents = Injekt.get(),
     private val getManga: GetManga = Injekt.get(),
+    private val sourceManager: SourceManager = Injekt.get(),
     // KMK <--
     // SY -->
     private val getReadMangaNotInLibraryView: GetReadMangaNotInLibraryView = Injekt.get(),
@@ -110,7 +112,7 @@ class StatsScreenModel(
             // KMK -->
             val readingEvents = readingEventsDeferred.await()
             val zone = ZoneId.systemDefault()
-            val (recapMangaInfos, _) = buildRecapMangaData(distinctLibraryManga, readingEvents, getManga)
+            val (recapMangaInfos, _) = buildRecapMangaData(distinctLibraryManga, readingEvents, getManga, sourceManager)
             val today = LocalDate.now(zone)
             val statsRecap = ReadingRecapCalculator.calculateStats(readingEvents, recapMangaInfos, zone, today)
             val recapMonth = statsRecap.monthRecap.takeIf { !it.isEmpty }
