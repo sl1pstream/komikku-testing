@@ -1,5 +1,7 @@
 package eu.kanade.presentation.more.recap
 
+import android.content.Context
+import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -40,34 +42,133 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toIntSize
+import coil3.asDrawable
+import coil3.compose.AsyncImage
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import eu.kanade.tachiyomi.data.saver.Image
 import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.saver.Location
+import eu.kanade.tachiyomi.util.system.getBitmapOrNull
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import tachiyomi.domain.history.model.PeriodRecap
 import tachiyomi.domain.history.model.RecapPeriod
+import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
 import java.util.Locale
+import android.graphics.Color as AndroidColor
 
 private fun pageDurationMs(page: RecapStoryPage): Long = when (page) {
     RecapStoryPage.OPENER -> 3_500L
     RecapStoryPage.MOST_READ, RecapStoryPage.COMPLETED -> 5_000L
     RecapStoryPage.CARD -> Long.MAX_VALUE
     else -> 4_500L
+}
+
+/** The title whose cover accents [page] (seed color + backdrop). */
+private fun relevantMangaId(page: RecapStoryPage, recap: PeriodRecap): Long? = when (page) {
+    RecapStoryPage.COMPLETED -> recap.completedMangaIds.firstOrNull()
+    RecapStoryPage.KEPT_UP -> recap.keptUpMangaIds.firstOrNull()
+    else -> recap.rankedTitles.firstOrNull()?.mangaId
+}
+
+private fun averageCoverColor(bitmap: Bitmap): Int? {
+    val scaled = Bitmap.createScaledBitmap(bitmap, 48, 64, true)
+    var rSum = 0L
+    var gSum = 0L
+    var bSum = 0L
+    var count = 0L
+    for (x in 0 until scaled.width) {
+        for (y in 0 until scaled.height) {
+            val pixel = scaled.getPixel(x, y)
+            if (AndroidColor.alpha(pixel) < 128) continue
+            val r = AndroidColor.red(pixel)
+            val g = AndroidColor.green(pixel)
+            val b = AndroidColor.blue(pixel)
+            val luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+            if (luminance < 0.06 || luminance > 0.96) continue
+            rSum += r
+            gSum += g
+            bSum += b
+            count++
+        }
+    }
+    if (scaled !== bitmap) scaled.recycle()
+    if (count == 0L) return null
+    return AndroidColor.rgb(
+        (rSum / count).toInt(),
+        (gSum / count).toInt(),
+        (bSum / count).toInt(),
+    )
+}
+
+private suspend fun loadCoverColors(
+    context: Context,
+    mangaById: Map<Long, Manga>,
+    mangaIds: List<Long>,
+): Map<Long, Int> = withContext(Dispatchers.IO) {
+    val loader = context.imageLoader
+    mangaIds.mapNotNull { mangaId ->
+        val manga = mangaById[mangaId] ?: return@mapNotNull null
+        val color = runCatching {
+            val drawable = loader.execute(
+                ImageRequest.Builder(context)
+                    .data(manga.asMangaCover())
+                    .allowHardware(false)
+                    .size(200)
+                    .build(),
+            ).image?.asDrawable(context.resources)
+            drawable?.getBitmapOrNull()?.let { averageCoverColor(it) }
+        }.getOrNull()
+        color?.let { mangaId to it }
+    }.toMap()
+}
+
+@Composable
+private fun CoverBackdrop(manga: Manga?, seed: Color) {
+    if (manga == null) return
+    Box(modifier = Modifier.fillMaxSize()) {
+        AsyncImage(
+            model = manga.asMangaCover(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .alpha(0.32f),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(seed.copy(alpha = 0.30f), seed.copy(alpha = 0.78f)),
+                    ),
+                ),
+        )
+    }
 }
 
 @Composable
@@ -110,18 +211,57 @@ fun RecapStoryContent(
         }
     }
 
+    val context = LocalContext.current
+
+    // Sample accent colors from the covers that matter and pick a representative
+    // title per genre, so pages can be dressed in their own title's colors/imagery.
+    var coverColors by remember(data) { mutableStateOf(data.coverColors) }
+    LaunchedEffect(data) {
+        val ids = (
+            data.recap.rankedTitles.map { it.mangaId } +
+                data.recap.completedMangaIds +
+                data.recap.keptUpMangaIds
+            ).distinct()
+        if (ids.isNotEmpty()) {
+            coverColors = loadCoverColors(context, data.mangaById, ids).toImmutableMap()
+        }
+    }
+    val genreRepresentatives = remember(data) {
+        val reps = mutableMapOf<String, Long>()
+        data.recap.rankedTitles.forEach { ranked ->
+            val manga = data.mangaById[ranked.mangaId]
+            manga?.genre?.flatMap { it.split(",") }
+                ?.map { it.trim() }
+                ?.forEach { genre ->
+                    if (genre.isNotEmpty() && genre !in reps) {
+                        reps[genre] = ranked.mangaId
+                    }
+                }
+        }
+        reps.toImmutableMap()
+    }
+    val enrichedData = remember(data, coverColors, genreRepresentatives) {
+        data.copy(coverColors = coverColors, genreRepresentatives = genreRepresentatives)
+    }
+
     val scheme = MaterialTheme.colorScheme
-    val (background, foreground) = listOf(
-        scheme.primaryContainer to scheme.onPrimaryContainer,
-        scheme.secondaryContainer to scheme.onSecondaryContainer,
-        scheme.tertiaryContainer to scheme.onTertiaryContainer,
-        scheme.surfaceVariant to scheme.onSurfaceVariant,
-    )[pageIndex % 4]
+    val relevantId = relevantMangaId(page, data.recap)
+    val seedColor = enrichedData.coverColors[relevantId]
+        ?.let { Color(it) }
+        ?: scheme.primary
+    val backgroundBrush = remember(seedColor, scheme.background) {
+        Brush.verticalGradient(
+            listOf(
+                lerp(scheme.background, seedColor, 0.38f),
+                lerp(scheme.background, seedColor, 0.68f),
+            ),
+        )
+    }
+    val foreground = scheme.onBackground
 
     val graphicsLayer = rememberGraphicsLayer()
     val densityValue = LocalDensity.current
     val layoutDirectionValue = LocalLayoutDirection.current
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val savedMessage = stringResource(KMR.strings.recap_saved)
     val failedMessage = stringResource(KMR.strings.recap_save_failed)
@@ -147,7 +287,7 @@ fun RecapStoryContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(background),
+            .background(backgroundBrush),
     ) {
         CompositionLocalProvider(LocalContentColor provides foreground) {
             Box(
@@ -189,7 +329,18 @@ fun RecapStoryContent(
                     },
                     label = "recapPage",
                 ) { targetPage ->
-                    RecapPageContent(page = targetPage, data = data)
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (targetPage in backdropPages) {
+                            val targetRelevantId = relevantMangaId(targetPage, data.recap)
+                            CoverBackdrop(
+                                manga = targetRelevantId?.let { enrichedData.mangaById[it] },
+                                seed = enrichedData.coverColors[targetRelevantId]
+                                    ?.let { Color(it) }
+                                    ?: seedColor,
+                            )
+                        }
+                        RecapPageContent(page = targetPage, data = enrichedData)
+                    }
                 }
             }
         }
@@ -247,3 +398,10 @@ fun RecapStoryContent(
         }
     }
 }
+
+private val backdropPages = setOf(
+    RecapStoryPage.OPENER,
+    RecapStoryPage.MOST_READ,
+    RecapStoryPage.COMPLETED,
+    RecapStoryPage.CARD,
+)
