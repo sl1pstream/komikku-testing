@@ -57,6 +57,8 @@ sealed interface RecapPeriod {
 /** The slice of manga data the recap calculator needs; keeps the calculator DB-free. */
 data class RecapMangaInfo(
     val mangaId: Long,
+    /** Display title, used to merge duplicate entries of the same series. */
+    val title: String,
     val genres: List<String>,
     /** The series is complete and fully caught up (no unread chapters). */
     val completedAndCaughtUp: Boolean,
