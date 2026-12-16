@@ -6,8 +6,10 @@ import eu.kanade.presentation.more.recap.RecapStoryData
 import eu.kanade.presentation.more.recap.RecapStoryState
 import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import tachiyomi.domain.history.interactor.GetHistoryEvents
 import tachiyomi.domain.history.model.HistoryEvent
 import tachiyomi.domain.history.model.HistoryEventKind
@@ -18,6 +20,7 @@ import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.source.service.SourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.ZoneId
@@ -27,6 +30,7 @@ class RecapStoryScreenModel(
     private val getHistoryEvents: GetHistoryEvents = Injekt.get(),
     private val getLibraryManga: GetLibraryManga = Injekt.get(),
     private val getManga: GetManga = Injekt.get(),
+    private val sourceManager: SourceManager = Injekt.get(),
 ) : StateScreenModel<RecapStoryState>(RecapStoryState.Loading) {
 
     init {
@@ -35,7 +39,7 @@ class RecapStoryScreenModel(
             val libraryManga = getLibraryManga.await()
             val zone = ZoneId.systemDefault()
 
-            val (mangaInfos, fetchedMangaById) = buildRecapMangaData(libraryManga, events, getManga)
+            val (mangaInfos, fetchedMangaById) = buildRecapMangaData(libraryManga, events, getManga, sourceManager)
 
             val (recap, previous) = ReadingRecapCalculator.calculatePeriods(
                 events,
@@ -91,7 +95,15 @@ internal suspend fun buildRecapMangaData(
     libraryManga: List<LibraryManga>,
     events: List<HistoryEvent>,
     getManga: GetManga,
+    sourceManager: SourceManager,
 ): Pair<Map<Long, RecapMangaInfo>, Map<Long, Manga>> {
+    // Covers are fetched through the source's client (auth headers/interceptors).
+    // Sources register asynchronously at startup, so a cold Stats/Recap open can
+    // otherwise resolve a null source and fail authenticated sources (Komga)
+    // while library/cached covers keep working. Wait (bounded) for readiness.
+    withTimeoutOrNull(10_000) {
+        sourceManager.isInitialized.first { it }
+    }
     val mangaById = libraryManga.associate { it.manga.id to it.manga }.toMutableMap()
     val infos = libraryManga.associate { entry ->
         entry.manga.id to RecapMangaInfo(
