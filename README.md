@@ -15,7 +15,7 @@ single installable APK, so they can be tested together before any of them is mer
 
 | Item | Value |
 | --- | --- |
-| Latest merge | `d754a44c64` — *Merge branch 'feat/download-custom-range' into integration/search-trackers*, bringing in the `sharedChapterItems` complexity refactor (`d74cf14e6a`: chapter title/date/read-progress/scanlator/download-indicator computations extracted into private helpers, behavior unchanged) on top of the first custom-range merge (`41d07adbea`). No conflicts |
+| Latest merge | `ff155ac440` — *Merge branch 'feat/reading-recap' into integration/search-trackers* (4 commits: append-only `history_event` reading sessions, pure recap calculator, Recap story overlay, Statistics shelf/charts). Conflicts resolved on this branch: `ReaderViewModel` (kept both the achievements `wasRead` hook and Recap's finished-in-session flag), `i18n-kmk` base strings (kept both the Achievements and Recap blocks), and the recap DB migration renumbered `49.sqm` → `50.sqm` because `49` was already the Comick tracker migration |
 | Local additions | None on this branch beyond the README: every fork change now lives on a feature/fix branch (this rebuild took the rewritten branch tips as they were, so no integration-only code commits are kept) |
 | Branch state | Local rebuild from `master` (Case B in *Merging* below, because every branch was rebased onto the new `master`); all nine feature/fix branches were rebased onto `d8119342ea` and merged here, and `feat/shizuku-uninstall` (based on the same `d8119342ea`) merged on top (`39ec897fc1`, Case A), with its Shizuku-not-running fallback (`ec1e62b9b3`) merged again (`6b54fc2b89`, Case A), then replaced by a direct "Shizuku is not running" toast (`4a5928f6b9`, merged `793e591745`, Case A), and `feat/download-custom-range` (`99159392ef`, based on the same `master`, Case A) merged on top (`41d07adbea`), with its follow-up complexity refactor (`d74cf14e6a`) merged again (`d754a44c64`, Case A). The last push was `8c2b5cb277` (this branch) / `99159392ef` (`feat/download-custom-range`), so the refactor commit, its merge, and this README update are local only; pre-rebuild state saved as `backup/pre-sync-d8119342-integration-search-trackers` (`3119ba875b`); `backup/*` and remote-only branches excluded |
 | Base | `master` at `d8119342ea`, level with upstream `komikku-app/komikku` after its `#2076` (agent-skill docs) commit; app code is unchanged since `#2069` (Gradle 9.8.2, AGP 9, compileSdk 37.2, built on JDK 21); this rebuild starts from that commit directly, so no `master` merge commit is needed |
@@ -29,6 +29,7 @@ single installable APK, so they can be tested together before any of them is mer
 | Covers | Custom covers are mirrored into the storage location's `covers` folder next to `downloads`, so they survive a reinstall or a backup restore when the same folder is reused. Covers already in the cache are migrated on the first start, and writes, hydration and deletion are serialized and atomic |
 | Shizuku uninstall | Extensions uninstall silently (no system confirmation dialog) when the Shizuku installer is selected; ported from Kahon. The selected installer is always the uninstall method: if Shizuku is not running, uninstall shows the "Shizuku is not running" toast and does nothing. Private extensions and the legacy/PackageInstaller uninstall flows are unchanged |
 | Custom range downloads | The manga screen Download menu gains a "Custom range" action (port from Yokai/TachiyomiJ2K): pick a starting then ending chapter in the list and everything in between downloads (already-downloaded chapters are skipped by the downloader); the toolbar ✕ or Back cancels |
+| Recap | Monthly/yearly reading Recap stories (auto-advancing pages, every page savable as an image) plus a Statistics shelf, 12-month bar chart and activity heatmap. Backed by append-only per-session reading events (finished chapters only count; partial time counts), backfilled from legacy history; the legacy `history` table is unchanged |
 | Build | `releaseTest` APKs built and signed from this branch |
 
 Commit hashes and the table above describe the state at the time of writing; regenerate the
@@ -50,6 +51,7 @@ branch and update this section if it drifts.
 | `feat/covers-in-storage-dir` | Custom covers stored in the storage location (`covers/`), named after the entry with a stable source+url hash, and hydrated back into the cache on display |
 | `feat/shizuku-uninstall` | Silent extension uninstalls via Shizuku (port from Kahon); only when Shizuku is the selected installer and the extension is an installed package. Shows the "Shizuku is not running" toast instead of uninstalling when Shizuku is stopped |
 | `feat/download-custom-range` | Custom chapter range downloading from the manga screen Download menu (port from Yokai/TachiyomiJ2K) |
+| `feat/reading-recap` | Reading Recap stories + Statistics charts/backfill events (migration renumbered to `50.sqm` at this merge) |
 
 Conceptually the branch is just:
 
@@ -66,6 +68,7 @@ master  (upstream, d8119342ea)
   ├─ merge feat/covers-in-storage-dir
   ├─ merge feat/shizuku-uninstall
   ├─ merge feat/download-custom-range
+  ├─ merge feat/reading-recap
   │    = integration/search-trackers
   └─ docs: integration README
 ```
