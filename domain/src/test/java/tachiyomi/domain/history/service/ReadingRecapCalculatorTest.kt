@@ -189,7 +189,7 @@ class ReadingRecapCalculatorTest {
     @Test
     fun `duplicate entries of the same series count as one title`() {
         val dupInfos = infos + (
-            3L to RecapMangaInfo(3L, "Series One! (Official)", listOf("Action"), completedAndCaughtUp = false)
+            3L to RecapMangaInfo(3L, "Series One Manhwa", listOf("Action"), completedAndCaughtUp = false)
             )
         val events = listOf(
             // Entry 1 read chapters 42 and 43; entry 3 (another source) re-read 42.
