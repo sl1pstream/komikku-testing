@@ -73,6 +73,13 @@ SELECT *
 FROM mangas
 WHERE _id = :id;
 
+-- KMK -->
+getMangaByIds:
+SELECT *
+FROM mangas
+WHERE _id IN :ids;
+-- KMK <--
+
 -- TODO: this should ideally never really have more than 1 result
 getMangaByUrlAndSource:
 SELECT *
