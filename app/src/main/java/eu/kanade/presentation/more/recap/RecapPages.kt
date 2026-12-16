@@ -391,7 +391,7 @@ fun RecapTastePage(data: RecapStoryData, modifier: Modifier = Modifier) {
                 }
                 Text(
                     text = genre.name.replaceFirstChar { it.titlecase(Locale.getDefault()) },
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -401,7 +401,7 @@ fun RecapTastePage(data: RecapStoryData, modifier: Modifier = Modifier) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(10.dp)
+                        .height(8.dp)
                         .clip(MaterialTheme.shapes.extraSmall)
                         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)),
                 ) {
@@ -417,7 +417,7 @@ fun RecapTastePage(data: RecapStoryData, modifier: Modifier = Modifier) {
                 Box(modifier = Modifier.width(40.dp)) {
                     Text(
                         text = genre.count.toString(),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     )
                 }
             }
