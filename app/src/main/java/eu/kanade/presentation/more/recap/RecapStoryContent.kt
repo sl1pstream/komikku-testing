@@ -1,6 +1,13 @@
 package eu.kanade.presentation.more.recap
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -173,7 +180,17 @@ fun RecapStoryContent(
                         )
                     },
             ) {
-                RecapPageContent(page = page, data = data)
+                AnimatedContent(
+                    targetState = page,
+                    transitionSpec = {
+                        val dir = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                        (slideInHorizontally(tween(450)) { dir * it / 3 } + fadeIn(tween(450))) togetherWith
+                            (slideOutHorizontally(tween(450)) { -dir * it / 3 } + fadeOut(tween(450)))
+                    },
+                    label = "recapPage",
+                ) { targetPage ->
+                    RecapPageContent(page = targetPage, data = data)
+                }
             }
         }
 
