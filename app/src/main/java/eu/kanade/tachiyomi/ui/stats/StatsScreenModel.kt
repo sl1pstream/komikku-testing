@@ -15,7 +15,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import tachiyomi.domain.history.interactor.GetHistoryEvents
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
+import tachiyomi.domain.history.model.RecapMangaInfo
+import tachiyomi.domain.history.model.RecapPeriod
+import tachiyomi.domain.history.service.ReadingRecapCalculator
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_HAS_UNREAD
@@ -28,6 +32,9 @@ import tachiyomi.domain.track.model.Track
 import tachiyomi.source.local.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 
 class StatsScreenModel(
     private val downloadManager: DownloadManager = Injekt.get(),
@@ -36,6 +43,9 @@ class StatsScreenModel(
     private val getTracks: GetTracks = Injekt.get(),
     private val preferences: LibraryPreferences = Injekt.get(),
     private val trackerManager: TrackerManager = Injekt.get(),
+    // KMK -->
+    private val getHistoryEvents: GetHistoryEvents = Injekt.get(),
+    // KMK <--
     // SY -->
     private val getReadMangaNotInLibraryView: GetReadMangaNotInLibraryView = Injekt.get(),
     // SY <--
@@ -92,12 +102,56 @@ class StatsScreenModel(
                 trackerCount = loggedInTrackers.size,
             )
 
+            // KMK -->
+            val readingEvents = getHistoryEvents.await()
+            val zone = ZoneId.systemDefault()
+            val recapMangaInfos = distinctLibraryManga.associate { entry ->
+                entry.manga.id to RecapMangaInfo(
+                    mangaId = entry.manga.id,
+                    genres = entry.manga.genre ?: emptyList(),
+                    completedAndCaughtUp = entry.manga.status.toInt() == SManga.COMPLETED &&
+                        entry.unreadCount == 0L,
+                )
+            }
+            val today = LocalDate.now(zone)
+            val recapMonth = ReadingRecapCalculator.calculate(
+                readingEvents,
+                recapMangaInfos,
+                RecapPeriod.Month(YearMonth.from(today)),
+                zone,
+            ).takeIf { !it.isEmpty }
+            val recapYear = ReadingRecapCalculator.calculate(
+                readingEvents,
+                recapMangaInfos,
+                RecapPeriod.Year(today.year),
+                zone,
+            ).takeIf { !it.isEmpty }
+            val monthlySeries = ReadingRecapCalculator.monthlySeries(
+                readingEvents,
+                zone,
+                YearMonth.from(today),
+                count = 12,
+            )
+            val dailySeries = ReadingRecapCalculator.dailySeries(
+                readingEvents,
+                zone,
+                today,
+                days = 119,
+            )
+            // KMK <--
+
             mutableState.update {
                 StatsScreenState.Success(
                     overview = overviewStatData,
                     titles = titlesStatData,
                     chapters = chaptersStatData,
                     trackers = trackersStatData,
+                    // KMK -->
+                    monthRecap = recapMonth,
+                    yearRecap = recapYear,
+                    monthlySeries = monthlySeries,
+                    dailySeries = dailySeries,
+                    // KMK <--
                 )
             }
             // SY -->
