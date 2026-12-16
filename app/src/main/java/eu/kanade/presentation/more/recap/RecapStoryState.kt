@@ -43,7 +43,7 @@ enum class RecapStoryPage {
 /** Pages that have something to say for this recap; data-less pages skip themselves. */
 fun recapPagesFor(recap: PeriodRecap, isYear: Boolean): List<RecapStoryPage> {
     val pages = mutableListOf(RecapStoryPage.OPENER)
-    if (recap.finishedChapters > 0 || recap.totalSeconds > 0) {
+    if (recap.finishedChapters > 0 || recap.totalMilliseconds > 0) {
         pages += RecapStoryPage.NUMBERS
     }
     if (recap.rankedTitles.isNotEmpty()) {
