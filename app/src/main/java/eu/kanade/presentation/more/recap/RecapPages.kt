@@ -109,6 +109,54 @@ private fun BigStat(value: String, label: String) {
 }
 
 @Composable
+private fun CoverStrip(data: RecapStoryData, mangaIds: List<Long>, coverWidth: androidx.compose.ui.unit.Dp) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        mangaIds.forEach { mangaId ->
+            data.mangaById[mangaId]?.let { manga ->
+                MangaCover.Book(data = manga.asMangaCover(), modifier = Modifier.width(coverWidth))
+            }
+        }
+    }
+}
+
+/** Simple labeled bar chart (values are distinct finished chapters). */
+@Composable
+private fun BarRow(values: List<Pair<String, Int>>) {
+    val max = values.maxOfOrNull { it.second } ?: 0
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        values.forEach { (label, value) ->
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.weight(1f),
+            ) {
+                val fraction = if (max == 0) 0f else value.toFloat() / max
+                Box(
+                    modifier = Modifier
+                        .width(20.dp)
+                        .height((fraction * 72f + 3f).dp)
+                        .clip(
+                            androidx.compose.foundation.shape.RoundedCornerShape(
+                                topStart = 6.dp,
+                                topEnd = 6.dp,
+                            ),
+                        )
+                        .background(MaterialTheme.colorScheme.primary),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(text = label, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+@Composable
 private fun MangaTitle(manga: Manga?) {
     Text(
         text = manga?.title.orEmpty(),
@@ -212,6 +260,14 @@ fun RecapNumbersPage(data: RecapStoryData, modifier: Modifier = Modifier) {
                     signed,
                 ),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            )
+        }
+        if (recap.rankedTitles.isNotEmpty()) {
+            Spacer(Modifier.height(28.dp))
+            CoverStrip(
+                data = data,
+                mangaIds = recap.rankedTitles.take(5).map { it.mangaId },
+                coverWidth = 58.dp,
             )
         }
     }
@@ -324,6 +380,12 @@ fun RecapTastePage(data: RecapStoryData, modifier: Modifier = Modifier) {
                     .fadeInOnAppear(delayMs = index * 110),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                data.genreRepresentatives[genre.name]
+                    ?.let { data.mangaById[it] }
+                    ?.let { manga ->
+                        MangaCover.Book(data = manga.asMangaCover(), modifier = Modifier.width(36.dp))
+                        Spacer(Modifier.width(10.dp))
+                    }
                 Text(
                     text = genre.name,
                     style = MaterialTheme.typography.titleMedium,
@@ -416,14 +478,13 @@ fun RecapRhythmPage(data: RecapStoryData, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center,
     ) {
         PageTitle(stringResource(KMR.strings.recap_rhythm))
-        Spacer(Modifier.height(32.dp))
-        recap.busiestWeekday?.let { weekday ->
-            StatRow(
-                label = stringResource(KMR.strings.recap_busiest_weekday),
-                value = weekday.getDisplayName(TextStyle.FULL, locale),
-            )
-            Spacer(Modifier.height(20.dp))
-        }
+        Spacer(Modifier.height(28.dp))
+        BarRow(
+            recap.chaptersByWeekday.entries.sortedBy { it.key.value }.map { (day, count) ->
+                day.getDisplayName(TextStyle.NARROW, locale) to count
+            },
+        )
+        Spacer(Modifier.height(28.dp))
         StatRow(
             label = stringResource(KMR.strings.recap_longest_streak),
             value = pluralStringResource(
@@ -457,14 +518,15 @@ fun RecapHabitsPage(data: RecapStoryData, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center,
     ) {
         PageTitle(stringResource(KMR.strings.recap_habits))
-        Spacer(Modifier.height(32.dp))
-        if (busiestMonth != null) {
-            StatRow(
-                label = stringResource(KMR.strings.recap_busiest_month),
-                value = busiestMonth.key.month.getDisplayName(TextStyle.FULL, locale),
-            )
-            Spacer(Modifier.height(20.dp))
-        }
+        Spacer(Modifier.height(28.dp))
+        val year = (recap.period as? RecapPeriod.Year)?.year ?: busiestMonth?.key?.year ?: 0
+        BarRow(
+            (1..12).map { month ->
+                java.time.YearMonth.of(year, month).month.getDisplayName(TextStyle.NARROW, locale) to
+                    (recap.finishedByMonth[java.time.YearMonth.of(year, month)] ?: 0)
+            },
+        )
+        Spacer(Modifier.height(28.dp))
         StatRow(
             label = stringResource(KMR.strings.recap_longest_streak),
             value = pluralStringResource(
@@ -553,9 +615,17 @@ fun RecapCardPage(data: RecapStoryData, modifier: Modifier = Modifier) {
             BigStat(formatHours(recap.totalMilliseconds), stringResource(KMR.strings.recap_hours_read))
             BigStat(recap.distinctTitles.toString(), stringResource(KMR.strings.recap_titles))
         }
+        if (recap.rankedTitles.isNotEmpty()) {
+            Spacer(Modifier.height(28.dp))
+            CoverStrip(
+                data = data,
+                mangaIds = recap.rankedTitles.take(3).map { it.mangaId },
+                coverWidth = 64.dp,
+            )
+        }
         recap.rankedTitles.firstOrNull()?.let { top ->
             data.mangaById[top.mangaId]?.let { manga ->
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(20.dp))
                 Text(
                     text = stringResource(KMR.strings.recap_most_read).uppercase(),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),

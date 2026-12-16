@@ -12,6 +12,10 @@ data class RecapStoryData(
     val mangaById: ImmutableMap<Long, Manga>,
     /** True when any counted session in scope came from backfilled legacy history. */
     val hasBackfillData: Boolean,
+    /** Average ARGB color sampled from each cover, keyed by manga id (for page accents). */
+    val coverColors: ImmutableMap<Long, Int> = kotlinx.collections.immutable.persistentMapOf(),
+    /** First ranked manga representing each genre name (for Taste page imagery). */
+    val genreRepresentatives: ImmutableMap<String, Long> = kotlinx.collections.immutable.persistentMapOf(),
 )
 
 sealed interface RecapStoryState {

@@ -127,13 +127,12 @@ object ReadingRecapCalculator {
             .fold(0L) { acc, e -> acc + e.milliseconds }
         val activeDates = inPeriod.map { dateOf(it) }.distinct().sorted()
 
-        val busiestWeekday = DayOfWeek.entries
-            .map { day ->
-                day to finished.filter { dateOf(it).dayOfWeek == day }.distinctChapterCount()
-            }
-            .maxByOrNull { it.second }
-            ?.takeIf { it.second > 0 }
-            ?.first
+        val chaptersByWeekday = DayOfWeek.entries.associateWith { day ->
+            finished.filter { dateOf(it).dayOfWeek == day }.distinctChapterCount()
+        }
+        val busiestWeekday = chaptersByWeekday.maxByOrNull { it.value }
+            ?.takeIf { it.value > 0 }
+            ?.key
 
         val busiestDayEntry = chaptersByDay.entries
             .sortedWith(compareByDescending<Map.Entry<LocalDate, Int>> { it.value }.thenBy { it.key })
@@ -167,6 +166,7 @@ object ReadingRecapCalculator {
             rankedTitles = ranked,
             genres = genres,
             busiestWeekday = busiestWeekday,
+            chaptersByWeekday = chaptersByWeekday,
             longestStreakDays = longestStreak(activeDates),
             busiestDay = busiestDayEntry?.key,
             busiestDayChapters = busiestDayEntry?.value ?: 0,
