@@ -1,0 +1,39 @@
+import java.util.Date;
+import kotlin.Boolean;
+
+CREATE TABLE history_event(
+    _id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    chapter_id INTEGER NOT NULL,
+    manga_id INTEGER NOT NULL,
+    read_at INTEGER AS Date NOT NULL,
+    seconds INTEGER NOT NULL,
+    pages INTEGER NOT NULL,
+    finished INTEGER AS Boolean NOT NULL,
+    kind TEXT NOT NULL,
+    chapter_upload_at INTEGER NOT NULL
+);
+
+CREATE INDEX idx_history_event_read_at ON history_event(read_at);
+CREATE INDEX idx_history_event_manga_id ON history_event(manga_id);
+
+insertEvent:
+INSERT INTO history_event(chapter_id, manga_id, read_at, seconds, pages, finished, kind, chapter_upload_at)
+VALUES (:chapterId, :mangaId, :readAt, :seconds, :pages, :finished, :kind, :chapterUploadAt);
+
+getAllEvents:
+SELECT _id, chapter_id, manga_id, read_at, seconds, pages, finished, kind, chapter_upload_at
+FROM history_event
+ORDER BY read_at ASC;
+
+countEvents:
+SELECT count(*)
+FROM history_event;
+
+-- One synthetic event per existing history row: its total seconds land on the chapter's
+-- last read date. Only used to seed recaps for libraries that predate event recording.
+backfillFromHistory:
+INSERT INTO history_event(chapter_id, manga_id, read_at, seconds, pages, finished, kind, chapter_upload_at)
+SELECT H.chapter_id, C.manga_id, H.last_read, H.time_read, 0, C.read, 'BACKFILL', C.date_upload
+FROM history H
+JOIN chapters C ON C._id = H.chapter_id
+WHERE H.last_read > 0;
