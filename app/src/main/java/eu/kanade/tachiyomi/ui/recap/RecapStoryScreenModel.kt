@@ -4,8 +4,12 @@ import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.presentation.more.recap.RecapStoryData
 import eu.kanade.presentation.more.recap.RecapStoryState
+import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -31,6 +35,7 @@ class RecapStoryScreenModel(
     private val getLibraryManga: GetLibraryManga = Injekt.get(),
     private val getManga: GetManga = Injekt.get(),
     private val sourceManager: SourceManager = Injekt.get(),
+    private val trackerManager: TrackerManager = Injekt.get(),
 ) : StateScreenModel<RecapStoryState>(RecapStoryState.Loading) {
 
     init {
@@ -70,6 +75,14 @@ class RecapStoryScreenModel(
                     event.readAt >= start.toEpochMilli() && event.readAt < end.toEpochMilli()
             }
 
+            val trackerCoverUrls = resolveTrackerCovers(
+                mangaById = mangaById,
+                representativeIds = availableRecap.rankedTitles.map { it.mangaId } +
+                    availableRecap.completedMangaIds +
+                    availableRecap.keptUpMangaIds,
+                trackerManager = trackerManager,
+            )
+
             mutableState.update {
                 RecapStoryState.Success(
                     RecapStoryData(
@@ -77,10 +90,74 @@ class RecapStoryScreenModel(
                         previous = previous,
                         mangaById = mangaById.toImmutableMap(),
                         hasBackfillData = hasBackfill,
+                        trackerCoverUrls = trackerCoverUrls.toImmutableMap(),
                     ),
                 )
             }
         }
+    }
+}
+
+private fun normalizeTitleForMatch(title: String): String =
+    title.lowercase()
+        .replace(Regex("\\([^)]*\\)"), " ")
+        .replace(Regex("[^a-z0-9]+"), " ")
+        .trim()
+        .replace(Regex("\\s+"), " ")
+
+/**
+ * Fallback covers from trackers for representatives that are not in the library
+ * (their own source cover may be unreachable, e.g. a dead mirror). Logged-in
+ * trackers first, then trackers whose search works without an account
+ * (AniList, Kitsu, MangaUpdates, Shikimori). Best-effort: bounded timeouts,
+ * exact-title or prefix matches only, failures just leave the placeholder.
+ */
+private suspend fun resolveTrackerCovers(
+    mangaById: Map<Long, Manga>,
+    representativeIds: List<Long>,
+    trackerManager: TrackerManager,
+): Map<Long, String> {
+    val targets = representativeIds.distinct()
+        .mapNotNull { mangaById[it] }
+        .filter { !it.favorite }
+    if (targets.isEmpty()) return emptyMap()
+
+    val publicSearchTrackerIds = listOf(
+        TrackerManager.ANILIST,
+        TrackerManager.KITSU,
+        7L, // MangaUpdates
+        4L, // Shikimori
+    )
+    val candidates = (
+        trackerManager.loggedInTrackers() +
+            publicSearchTrackerIds.mapNotNull { trackerManager.get(it) }
+        ).distinctBy { it.id }
+    if (candidates.isEmpty()) return emptyMap()
+
+    return coroutineScope {
+        targets.map { manga ->
+            async {
+                val normalizedQuery = normalizeTitleForMatch(manga.title)
+                for (tracker in candidates) {
+                    val results = runCatching {
+                        withTimeoutOrNull(4_000) { tracker.search(manga.title) }
+                    }.getOrNull() ?: continue
+                    val match = results.firstOrNull {
+                        it.cover_url.isNotBlank() &&
+                            normalizeTitleForMatch(it.title) == normalizedQuery
+                    } ?: results.firstOrNull {
+                        it.cover_url.isNotBlank() && (
+                            normalizeTitleForMatch(it.title).startsWith(normalizedQuery) ||
+                                normalizedQuery.startsWith(normalizeTitleForMatch(it.title))
+                            )
+                    }
+                    if (match != null) {
+                        return@async manga.id to match.cover_url
+                    }
+                }
+                null
+            }
+        }.awaitAll().filterNotNull().toMap()
     }
 }
 
