@@ -46,6 +46,34 @@ object ReadingRecapCalculator {
         "manhwa", "manhua", "manga", "webtoon", "official", "digital", "color", "colour", "colored", "coloured",
     )
 
+    /**
+     * Format/medium/language descriptors sources append to genre lists. They say
+     * nothing about taste, so they never enter the taste profile.
+     */
+    private val excludedGenreNames = setOf(
+        "manhwa",
+        "manhua",
+        "manga",
+        "webtoon",
+        "webcomic",
+        "comic",
+        "comics",
+        "graphic novel",
+        "light novel",
+        "novel",
+        "doujinshi",
+        "4-koma",
+        "four koma",
+        "raw",
+        "english",
+        "color",
+        "colour",
+        "colored",
+        "coloured",
+        "full color",
+        "full colour",
+    )
+
     private data class DecoratedEvent(
         val event: HistoryEvent,
         val groupKey: String,
@@ -264,6 +292,7 @@ object ReadingRecapCalculator {
                 .filter { it.isNotEmpty() }
                 .distinct()
                 .forEach { rawGenre ->
+                    if (rawGenre.lowercase(Locale.ROOT) in excludedGenreNames) return@forEach
                     // Sources disagree on casing ("action" vs "Action"); normalize
                     // the first letter so variants merge into one genre.
                     val genre = rawGenre.replaceFirstChar { it.titlecase(Locale.ROOT) }
