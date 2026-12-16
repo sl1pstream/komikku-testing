@@ -380,38 +380,46 @@ fun RecapTastePage(data: RecapStoryData, modifier: Modifier = Modifier) {
                     .fadeInOnAppear(delayMs = index * 110),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                data.genreRepresentatives[genre.name]
-                    ?.let { data.mangaById[it] }
-                    ?.let { manga ->
-                        MangaCover.Book(data = manga.asMangaCover(), modifier = Modifier.width(36.dp))
-                        Spacer(Modifier.width(10.dp))
-                    }
+                // Fixed cover slot (always reserved) so every row's label and bar
+                // start at the same x even when a genre has no representative cover.
+                Box(modifier = Modifier.width(46.dp)) {
+                    data.genreRepresentatives[genre.name]
+                        ?.let { data.mangaById[it] }
+                        ?.let { manga ->
+                            MangaCover.Book(data = manga.asMangaCover(), modifier = Modifier.width(36.dp))
+                        }
+                }
                 Text(
-                    text = genre.name,
+                    text = genre.name.replaceFirstChar { it.titlecase(Locale.getDefault()) },
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                // Left-aligned ratio bar: the top genre fills the track, the rest
+                // are fractions of it.
                 Box(
                     modifier = Modifier
-                        .width(110.dp)
+                        .weight(1f)
                         .height(10.dp)
                         .clip(MaterialTheme.shapes.extraSmall)
                         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)),
                 ) {
                     Box(
                         modifier = Modifier
+                            .fillMaxWidth(if (max == 0) 0f else genre.count.toFloat() / max)
                             .fillMaxSize()
-                            .width((110 * genre.count.toFloat() / max).dp)
                             .background(MaterialTheme.colorScheme.primary),
                     )
                 }
                 Spacer(Modifier.width(10.dp))
-                Text(
-                    text = genre.count.toString(),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                )
+                // Fixed-width count slot so digit count cannot shift the bars.
+                Box(modifier = Modifier.width(40.dp)) {
+                    Text(
+                        text = genre.count.toString(),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                }
             }
             Spacer(Modifier.height(18.dp))
         }

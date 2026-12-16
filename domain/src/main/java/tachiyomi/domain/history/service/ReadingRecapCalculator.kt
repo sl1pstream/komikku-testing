@@ -263,7 +263,10 @@ object ReadingRecapCalculator {
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
                 .distinct()
-                .forEach { genre ->
+                .forEach { rawGenre ->
+                    // Sources disagree on casing ("action" vs "Action"); normalize
+                    // the first letter so variants merge into one genre.
+                    val genre = rawGenre.replaceFirstChar { it.titlecase(Locale.ROOT) }
                     if (seenGenreChapters.add(genre to decorated.chapterKey)) {
                         genreCounts[genre] = (genreCounts[genre] ?: 0) + 1
                     }
