@@ -175,12 +175,15 @@ class StatsScreenModel(
 
     private suspend fun getMangaTrackMap(libraryManga: List<LibraryManga>): Map<Long, List<Track>> {
         val loggedInTrackerIds = loggedInTrackers.map { it.id }.toHashSet()
+        // KMK -->
+        // One batch query instead of a sequential per-title track fetch: with a
+        // large library the loop dominated Statistics load time.
+        val tracksByMangaId = getTracks.await(libraryManga.map { it.id })
         return libraryManga.associate { manga ->
-            val tracks = getTracks.await(manga.id)
+            manga.id to tracksByMangaId[manga.id].orEmpty()
                 .fastFilter { it.trackerId in loggedInTrackerIds }
-
-            manga.id to tracks
         }
+        // KMK <--
     }
 
     private fun getScoredMangaTrackMap(mangaTrackMap: Map<Long, List<Track>>): Map<Long, List<Track>> {
