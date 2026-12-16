@@ -102,6 +102,7 @@ internal suspend fun buildRecapMangaData(
             genres = entry.manga.genre ?: emptyList(),
             completedAndCaughtUp = entry.manga.status.toInt() == SManga.COMPLETED &&
                 entry.unreadCount == 0L,
+            hasCover = !entry.manga.thumbnailUrl.isNullOrBlank(),
         )
     }.toMutableMap()
 
@@ -110,17 +111,17 @@ internal suspend fun buildRecapMangaData(
         .map { it.mangaId }
         .distinct()
         .filter { it !in infos }
-    missingIds.forEach { mangaId ->
-        getManga.await(mangaId)?.let { manga ->
-            mangaById[manga.id] = manga
-            infos[manga.id] = RecapMangaInfo(
-                mangaId = manga.id,
-                title = manga.title,
-                genres = manga.genre ?: emptyList(),
-                // Unread state is unknown outside the library; treat as not completed.
-                completedAndCaughtUp = false,
-            )
-        }
+    // One bulk query instead of a sequential fetch per title.
+    getManga.awaitAll(missingIds).forEach { manga ->
+        mangaById[manga.id] = manga
+        infos[manga.id] = RecapMangaInfo(
+            mangaId = manga.id,
+            title = manga.title,
+            genres = manga.genre ?: emptyList(),
+            // Unread state is unknown outside the library; treat as not completed.
+            completedAndCaughtUp = false,
+            hasCover = !manga.thumbnailUrl.isNullOrBlank(),
+        )
     }
     return infos to mangaById
 }

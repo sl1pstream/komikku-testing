@@ -62,6 +62,8 @@ data class RecapMangaInfo(
     val genres: List<String>,
     /** The series is complete and fully caught up (no unread chapters). */
     val completedAndCaughtUp: Boolean,
+    /** A cover thumbnail URL is known for this entry (representative tie-break). */
+    val hasCover: Boolean = true,
 )
 
 data class RankedManga(
