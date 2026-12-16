@@ -96,15 +96,17 @@ object ReadingRecapCalculator {
             "c:${event.chapterId}"
         }
 
+    private fun groupMapFor(mangaInfos: Map<Long, RecapMangaInfo>): Map<Long, String> =
+        mangaInfos.keys.associateWith { groupKeyOf(it, mangaInfos) }
+
     private fun decorate(
         events: List<HistoryEvent>,
         mangaInfos: Map<Long, RecapMangaInfo>,
         zone: ZoneId,
+        groupByManga: Map<Long, String>,
     ): List<DecoratedEvent> {
-        // Title normalization is the expensive part; do it once per distinct manga.
-        val groupCache = mutableMapOf<Long, String>()
         fun groupFor(mangaId: Long): String =
-            groupCache.getOrPut(mangaId) { groupKeyOf(mangaId, mangaInfos) }
+            groupByManga[mangaId] ?: groupKeyOf(mangaId, mangaInfos)
 
         return counting(events).map { event ->
             val group = groupFor(event.mangaId)
@@ -120,25 +122,41 @@ object ReadingRecapCalculator {
     private fun List<DecoratedEvent>.distinctChapterCount(): Int =
         map { it.chapterKey }.distinct().size
 
-    /** The entry that best represents a title group: most distinct chapters, then a library entry with a cover, then latest. */
+    /**
+     * The entry that best represents a title group for display: a library entry
+     * first (its cover is cached on-device and loads even when the source's
+     * network path is dead, e.g. a rotated mirror), then most distinct chapters
+     * finished in period, then a known cover, then latest activity. The pool is
+     * every known entry of the group, including ones with no in-period events.
+     */
     private fun representativeMangaId(
+        groupKey: String,
         groupEvents: List<DecoratedEvent>,
         mangaInfos: Map<Long, RecapMangaInfo>,
+        groupByManga: Map<Long, String>,
         filter: (Long) -> Boolean = { true },
     ): Long {
-        val perEntry = groupEvents.groupBy { it.event.mangaId }
-        val pool = perEntry.entries.filter { (mangaId, _) -> filter(mangaId) }.ifEmpty { perEntry.entries }
+        val byEntry = groupEvents.groupBy { it.event.mangaId }
+        var pool = mangaInfos.keys.filter { groupByManga[it] == groupKey && filter(it) }
+        if (pool.isEmpty()) {
+            pool = byEntry.keys.filter { filter(it) }
+        }
+        if (pool.isEmpty()) {
+            pool = byEntry.keys.toList()
+        }
         return pool
             .sortedWith(
-                compareByDescending<Map.Entry<Long, List<DecoratedEvent>>> { (_, events) ->
-                    events.distinctChapterCount()
-                }
-                    .thenByDescending { (mangaId, _) -> mangaInfos[mangaId]?.isLibrary == true }
-                    .thenByDescending { (mangaId, _) -> mangaInfos[mangaId]?.hasCover == true }
-                    .thenByDescending { (_, events) -> events.maxOf { it.event.readAt } }
-                    .thenBy { (mangaId, _) -> mangaId },
+                compareByDescending<Long> { mangaInfos[it]?.isLibrary == true }
+                    .thenByDescending { mangaId ->
+                        byEntry[mangaId]?.distinctChapterCount() ?: 0
+                    }
+                    .thenByDescending { mangaInfos[it]?.hasCover == true }
+                    .thenByDescending { mangaId ->
+                        byEntry[mangaId]?.maxOfOrNull { it.event.readAt } ?: Long.MIN_VALUE
+                    }
+                    .thenBy { it },
             )
-            .first().key
+            .first()
     }
 
     fun calculate(
@@ -146,7 +164,10 @@ object ReadingRecapCalculator {
         mangaInfos: Map<Long, RecapMangaInfo>,
         period: RecapPeriod,
         zone: ZoneId,
-    ): PeriodRecap = calculateFromDecorated(decorate(events, mangaInfos, zone), mangaInfos, period, zone)
+    ): PeriodRecap {
+        val groupByManga = groupMapFor(mangaInfos)
+        return calculateFromDecorated(decorate(events, mangaInfos, zone, groupByManga), mangaInfos, groupByManga, period, zone)
+    }
 
     /** [calculate] for several periods over a single decoration of the events. */
     fun calculatePeriods(
@@ -155,8 +176,9 @@ object ReadingRecapCalculator {
         zone: ZoneId,
         periods: List<RecapPeriod>,
     ): List<PeriodRecap> {
-        val all = decorate(events, mangaInfos, zone)
-        return periods.map { calculateFromDecorated(all, mangaInfos, it, zone) }
+        val groupByManga = groupMapFor(mangaInfos)
+        val all = decorate(events, mangaInfos, zone, groupByManga)
+        return periods.map { calculateFromDecorated(all, mangaInfos, groupByManga, it, zone) }
     }
 
     /** Month + year recaps and both chart series over a single decoration. */
@@ -166,12 +188,13 @@ object ReadingRecapCalculator {
         zone: ZoneId,
         today: LocalDate,
     ): StatsRecapData {
-        val all = decorate(events, mangaInfos, zone)
+        val groupByManga = groupMapFor(mangaInfos)
+        val all = decorate(events, mangaInfos, zone, groupByManga)
         val monthPeriod = RecapPeriod.Month(YearMonth.from(today))
         val yearPeriod = RecapPeriod.Year(today.year)
         return StatsRecapData(
-            monthRecap = calculateFromDecorated(all, mangaInfos, monthPeriod, zone),
-            yearRecap = calculateFromDecorated(all, mangaInfos, yearPeriod, zone),
+            monthRecap = calculateFromDecorated(all, mangaInfos, groupByManga, monthPeriod, zone),
+            yearRecap = calculateFromDecorated(all, mangaInfos, groupByManga, yearPeriod, zone),
             monthlySeries = monthlySeriesFromDecorated(all, YearMonth.from(today), count = 12),
             dailySeries = dailySeriesFromDecorated(all, today, days = 119),
         )
@@ -180,6 +203,7 @@ object ReadingRecapCalculator {
     private fun calculateFromDecorated(
         all: List<DecoratedEvent>,
         mangaInfos: Map<Long, RecapMangaInfo>,
+        groupByManga: Map<Long, String>,
         period: RecapPeriod,
         zone: ZoneId,
     ): PeriodRecap {
@@ -194,7 +218,7 @@ object ReadingRecapCalculator {
         val ranked = finished.groupBy { it.groupKey }.entries
             .map { (group, groupEvents) ->
                 RankedManga(
-                    mangaId = representativeMangaId(groupEvents, mangaInfos),
+                    mangaId = representativeMangaId(group, groupEvents, mangaInfos, groupByManga),
                     finishedChapters = groupEvents.distinctChapterCount(),
                     milliseconds = millisByGroup[group] ?: 0L,
                 )
@@ -222,8 +246,8 @@ object ReadingRecapCalculator {
                 groupEvents.map { it.event.mangaId }.distinct()
                     .any { mangaInfos[it]?.completedAndCaughtUp == true }
             }
-            .map { (_, groupEvents) ->
-                representativeMangaId(groupEvents, mangaInfos) { mangaId ->
+            .map { (group, groupEvents) ->
+                representativeMangaId(group, groupEvents, mangaInfos, groupByManga) { mangaId ->
                     mangaInfos[mangaId]?.completedAndCaughtUp == true
                 }
             }
@@ -274,9 +298,9 @@ object ReadingRecapCalculator {
             }
             .groupBy { it.groupKey }
         val keptUpMangaIds = keptUpGroups.entries
-            .map { (_, groupEvents) ->
-                // The entry whose kept-up read was most recent represents the group.
-                groupEvents.maxBy { it.event.readAt }.event.mangaId
+            .map { (group, groupEvents) ->
+                val keptUpIds = groupEvents.map { it.event.mangaId }.toSet()
+                representativeMangaId(group, groupEvents, mangaInfos, groupByManga) { it in keptUpIds }
             }
             .sorted()
 
@@ -363,7 +387,7 @@ object ReadingRecapCalculator {
         zone: ZoneId,
         endMonth: YearMonth,
         count: Int = 12,
-    ): List<MonthBucket> = monthlySeriesFromDecorated(decorate(events, mangaInfos, zone), endMonth, count)
+    ): List<MonthBucket> = monthlySeriesFromDecorated(decorate(events, mangaInfos, zone, groupMapFor(mangaInfos)), endMonth, count)
 
     /** The [days] days ending at [endDate] (inclusive), oldest first, zeros included. */
     fun dailySeries(
@@ -372,7 +396,7 @@ object ReadingRecapCalculator {
         zone: ZoneId,
         endDate: LocalDate,
         days: Int,
-    ): List<DayBucket> = dailySeriesFromDecorated(decorate(events, mangaInfos, zone), endDate, days)
+    ): List<DayBucket> = dailySeriesFromDecorated(decorate(events, mangaInfos, zone, groupMapFor(mangaInfos)), endDate, days)
 
     private fun longestStreak(sortedDates: List<LocalDate>): Int {
         if (sortedDates.isEmpty()) return 0
