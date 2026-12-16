@@ -102,6 +102,7 @@ data class PeriodRecap(
     val rankedTitles: List<RankedManga>,
     val genres: List<NamedCount>,
     val busiestWeekday: DayOfWeek?,
+    val chaptersByWeekday: Map<DayOfWeek, Int>,
     val longestStreakDays: Int,
     val busiestDay: LocalDate?,
     val busiestDayChapters: Int,
