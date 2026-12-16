@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.recap.buildRecapMangaData
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
@@ -18,7 +19,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import tachiyomi.domain.history.interactor.GetHistoryEvents
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
-import tachiyomi.domain.history.model.RecapPeriod
 import tachiyomi.domain.history.service.ReadingRecapCalculator
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -34,7 +34,6 @@ import tachiyomi.source.local.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.ZoneId
 
 class StatsScreenModel(
@@ -64,6 +63,10 @@ class StatsScreenModel(
         // SY -->
         _allRead.onEach { allRead ->
             mutableState.update { StatsScreenState.Loading }
+            // KMK -->
+            // Load reading events concurrently with the library/track queries below.
+            val readingEventsDeferred = screenModelScope.async { getHistoryEvents.await() }
+            // KMK <--
             val libraryManga = getLibraryManga.await() + if (allRead) {
                 getReadMangaNotInLibraryView.await()
             } else {
@@ -105,36 +108,15 @@ class StatsScreenModel(
             )
 
             // KMK -->
-            val readingEvents = getHistoryEvents.await()
+            val readingEvents = readingEventsDeferred.await()
             val zone = ZoneId.systemDefault()
             val (recapMangaInfos, _) = buildRecapMangaData(distinctLibraryManga, readingEvents, getManga)
             val today = LocalDate.now(zone)
-            val recapMonth = ReadingRecapCalculator.calculate(
-                readingEvents,
-                recapMangaInfos,
-                RecapPeriod.Month(YearMonth.from(today)),
-                zone,
-            ).takeIf { !it.isEmpty }
-            val recapYear = ReadingRecapCalculator.calculate(
-                readingEvents,
-                recapMangaInfos,
-                RecapPeriod.Year(today.year),
-                zone,
-            ).takeIf { !it.isEmpty }
-            val monthlySeries = ReadingRecapCalculator.monthlySeries(
-                readingEvents,
-                recapMangaInfos,
-                zone,
-                YearMonth.from(today),
-                count = 12,
-            )
-            val dailySeries = ReadingRecapCalculator.dailySeries(
-                readingEvents,
-                recapMangaInfos,
-                zone,
-                today,
-                days = 119,
-            )
+            val statsRecap = ReadingRecapCalculator.calculateStats(readingEvents, recapMangaInfos, zone, today)
+            val recapMonth = statsRecap.monthRecap.takeIf { !it.isEmpty }
+            val recapYear = statsRecap.yearRecap.takeIf { !it.isEmpty }
+            val monthlySeries = statsRecap.monthlySeries
+            val dailySeries = statsRecap.dailySeries
             // KMK <--
 
             mutableState.update {

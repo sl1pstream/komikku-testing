@@ -68,6 +68,13 @@ data class RecapMangaInfo(
     val isLibrary: Boolean = false,
 )
 
+data class StatsRecapData(
+    val monthRecap: PeriodRecap,
+    val yearRecap: PeriodRecap,
+    val monthlySeries: List<MonthBucket>,
+    val dailySeries: List<DayBucket>,
+)
+
 data class RankedManga(
     val mangaId: Long,
     val finishedChapters: Int,
