@@ -102,6 +102,7 @@ object ReadingRecapCalculator {
                 compareByDescending<Map.Entry<Long, List<HistoryEvent>>> { (_, events) ->
                     events.distinctChapterCount(mangaInfos)
                 }
+                    .thenByDescending { (mangaId, _) -> mangaInfos[mangaId]?.hasCover == true }
                     .thenByDescending { (_, events) -> events.maxOf { it.readAt } }
                     .thenBy { (mangaId, _) -> mangaId },
             )
@@ -258,13 +259,20 @@ object ReadingRecapCalculator {
         count: Int = 12,
     ): List<MonthBucket> {
         val months = (0 until count).map { endMonth.minusMonths((count - 1 - it).toLong()) }
-        val byMonth = months.associateWith { calculate(events, mangaInfos, RecapPeriod.Month(it), zone) }
+        val all = counting(events)
+
+        fun monthOf(event: HistoryEvent): YearMonth =
+            YearMonth.from(Instant.ofEpochMilli(event.readAt).atZone(zone))
+
+        val finishedByMonth = all.filter { it.finished }.groupBy { monthOf(it) }
+            .mapValues { (_, monthEvents) -> monthEvents.distinctChapterCount(mangaInfos) }
+        val millisecondsByMonth = all.groupingBy { monthOf(it) }
+            .fold(0L) { acc, e -> acc + e.milliseconds }
         return months.map { month ->
-            val recap = byMonth.getValue(month)
             MonthBucket(
                 yearMonth = month,
-                finishedChapters = recap.finishedChapters,
-                milliseconds = recap.totalMilliseconds,
+                finishedChapters = finishedByMonth[month] ?: 0,
+                milliseconds = millisecondsByMonth[month] ?: 0L,
             )
         }
     }
