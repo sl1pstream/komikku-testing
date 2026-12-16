@@ -1,0 +1,182 @@
+package tachiyomi.domain.history.service
+
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.parallel.Execution
+import org.junit.jupiter.api.parallel.ExecutionMode
+import tachiyomi.domain.history.model.HistoryEvent
+import tachiyomi.domain.history.model.HistoryEventKind
+import tachiyomi.domain.history.model.RecapMangaInfo
+import tachiyomi.domain.history.model.RecapPeriod
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+
+@Execution(ExecutionMode.CONCURRENT)
+class ReadingRecapCalculatorTest {
+
+    private val zone: ZoneId = ZoneId.of("UTC")
+
+    private fun event(
+        chapterId: Long,
+        mangaId: Long,
+        date: LocalDate,
+        seconds: Long = 600,
+        finished: Boolean = true,
+        kind: HistoryEventKind = HistoryEventKind.READ,
+        uploadDate: LocalDate? = null,
+        hour: Int = 12,
+    ): HistoryEvent {
+        val readAt = date.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+        return HistoryEvent(
+            chapterId = chapterId,
+            mangaId = mangaId,
+            readAt = readAt,
+            seconds = seconds,
+            finished = finished,
+            kind = kind,
+            chapterUploadAt = uploadDate?.atStartOfDay(zone)?.toInstant()?.toEpochMilli() ?: 0L,
+        )
+    }
+
+    private val infos = mapOf(
+        1L to RecapMangaInfo(1L, listOf("Action, Adventure"), completedAndCaughtUp = true),
+        2L to RecapMangaInfo(2L, listOf("Romance"), completedAndCaughtUp = false),
+    )
+
+    @Test
+    fun `counts finished chapters and time, including partial session time`() {
+        val events = listOf(
+            event(10, 1, LocalDate.of(2026, 12, 1)),
+            event(11, 1, LocalDate.of(2026, 12, 1), seconds = 300),
+            event(12, 1, LocalDate.of(2026, 12, 2), seconds = 900, finished = false),
+            event(13, 2, LocalDate.of(2026, 11, 30)),
+        )
+
+        val recap = ReadingRecapCalculator.calculate(
+            events,
+            infos,
+            RecapPeriod.Month(YearMonth.of(2026, 12)),
+            zone,
+        )
+
+        recap.finishedChapters shouldBe 2
+        recap.distinctChapters shouldBe 2
+        recap.totalSeconds shouldBe 1800
+        recap.distinctTitles shouldBe 1
+        recap.activeDays shouldBe 2
+        recap.completedMangaIds shouldBe listOf(1L)
+        recap.rankedTitles.first().mangaId shouldBe 1L
+        recap.rankedTitles.first().finishedChapters shouldBe 2
+    }
+
+    @Test
+    fun `re-reads count as chapters again but once as distinct`() {
+        val events = listOf(
+            event(10, 1, LocalDate.of(2026, 12, 1)),
+            event(10, 1, LocalDate.of(2026, 12, 20)),
+        )
+
+        val recap = ReadingRecapCalculator.calculate(
+            events,
+            infos,
+            RecapPeriod.Year(2026),
+            zone,
+        )
+
+        recap.finishedChapters shouldBe 2
+        recap.distinctChapters shouldBe 1
+        recap.longestStreakDays shouldBe 1
+    }
+
+    @Test
+    fun `non-reading kinds are excluded`() {
+        val events = listOf(
+            event(10, 1, LocalDate.of(2026, 12, 1), kind = HistoryEventKind.MIGRATED),
+            event(11, 1, LocalDate.of(2026, 12, 1), kind = HistoryEventKind.SYNCED),
+            event(12, 1, LocalDate.of(2026, 12, 1), kind = HistoryEventKind.BACKFILL),
+        )
+
+        val recap = ReadingRecapCalculator.calculate(
+            events,
+            infos,
+            RecapPeriod.Month(YearMonth.of(2026, 12)),
+            zone,
+        )
+
+        recap.finishedChapters shouldBe 1
+        recap.totalSeconds shouldBe 600
+    }
+
+    @Test
+    fun `started titles are manga whose first ever session is in the period`() {
+        val events = listOf(
+            event(10, 1, LocalDate.of(2026, 11, 15)),
+            event(11, 1, LocalDate.of(2026, 12, 1)),
+            event(20, 2, LocalDate.of(2026, 12, 3)),
+        )
+
+        val recap = ReadingRecapCalculator.calculate(
+            events,
+            infos,
+            RecapPeriod.Month(YearMonth.of(2026, 12)),
+            zone,
+        )
+
+        recap.startedTitles shouldBe 1
+        recap.distinctTitles shouldBe 2
+    }
+
+    @Test
+    fun `kept up counts titles finished within two weeks of upload`() {
+        val events = listOf(
+            event(10, 1, LocalDate.of(2026, 12, 10), uploadDate = LocalDate.of(2026, 12, 9)),
+            event(20, 2, LocalDate.of(2026, 12, 10), uploadDate = LocalDate.of(2026, 11, 1)),
+        )
+
+        val recap = ReadingRecapCalculator.calculate(
+            events,
+            infos,
+            RecapPeriod.Month(YearMonth.of(2026, 12)),
+            zone,
+        )
+
+        recap.keptUpTitles shouldBe 1
+    }
+
+    @Test
+    fun `longest streak and night owl share`() {
+        val events = listOf(
+            event(10, 1, LocalDate.of(2026, 12, 1)),
+            event(11, 1, LocalDate.of(2026, 12, 2)),
+            event(12, 1, LocalDate.of(2026, 12, 3), hour = 23),
+            event(13, 1, LocalDate.of(2026, 12, 5)),
+        )
+
+        val recap = ReadingRecapCalculator.calculate(
+            events,
+            infos,
+            RecapPeriod.Month(YearMonth.of(2026, 12)),
+            zone,
+        )
+
+        recap.longestStreakDays shouldBe 3
+        recap.nightOwlShare shouldBe 0.25
+    }
+
+    @Test
+    fun `monthly series includes zero months oldest first`() {
+        val events = listOf(event(10, 1, LocalDate.of(2026, 12, 1)))
+
+        val series = ReadingRecapCalculator.monthlySeries(
+            events,
+            zone,
+            YearMonth.of(2027, 1),
+            count = 3,
+        )
+
+        series.map { it.yearMonth } shouldBe
+            listOf(YearMonth.of(2026, 11), YearMonth.of(2026, 12), YearMonth.of(2027, 1))
+        series.map { it.finishedChapters } shouldBe listOf(0, 1, 0)
+    }
+}

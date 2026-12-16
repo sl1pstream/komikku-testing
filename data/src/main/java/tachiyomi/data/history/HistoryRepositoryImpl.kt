@@ -6,6 +6,7 @@ import tachiyomi.core.common.util.lang.toLong
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.DatabaseHandler
 import tachiyomi.domain.history.model.History
+import tachiyomi.domain.history.model.HistoryEvent
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.history.repository.HistoryRepository
@@ -122,4 +123,47 @@ class HistoryRepositoryImpl(
         }
     }
     // SY <--
+
+    // KMK -->
+    override suspend fun getAllHistoryEvents(): List<HistoryEvent> {
+        return handler.awaitList {
+            historyEventQueries.getAllEvents(HistoryMapper::mapHistoryEvent)
+        }
+    }
+
+    override suspend fun insertHistoryEvent(historyEvent: HistoryEvent) {
+        try {
+            handler.await {
+                historyEventQueries.insertEvent(
+                    chapterId = historyEvent.chapterId,
+                    mangaId = historyEvent.mangaId,
+                    readAt = java.util.Date(historyEvent.readAt),
+                    seconds = historyEvent.seconds,
+                    pages = historyEvent.pages.toLong(),
+                    finished = historyEvent.finished,
+                    kind = historyEvent.kind.name,
+                    chapterUploadAt = historyEvent.chapterUploadAt,
+                )
+            }
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, throwable = e)
+        }
+    }
+
+    override suspend fun backfillHistoryEventsIfEmpty(): Long {
+        return try {
+            handler.await(true) {
+                if (historyEventQueries.countEvents().executeAsOne() > 0L) {
+                    0L
+                } else {
+                    historyEventQueries.backfillFromHistory()
+                    historyEventQueries.countEvents().executeAsOne()
+                }
+            }
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, throwable = e)
+            0L
+        }
+    }
+    // KMK <--
 }
