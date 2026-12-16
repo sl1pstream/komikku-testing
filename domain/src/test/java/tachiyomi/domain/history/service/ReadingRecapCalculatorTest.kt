@@ -42,8 +42,8 @@ class ReadingRecapCalculatorTest {
     }
 
     private val infos = mapOf(
-        1L to RecapMangaInfo(1L, listOf("Action, Adventure"), completedAndCaughtUp = true),
-        2L to RecapMangaInfo(2L, listOf("Romance"), completedAndCaughtUp = false),
+        1L to RecapMangaInfo(1L, "Series One", listOf("Action, Adventure"), completedAndCaughtUp = true),
+        2L to RecapMangaInfo(2L, "Series Two", listOf("Romance"), completedAndCaughtUp = false),
     )
 
     @Test
@@ -187,11 +187,56 @@ class ReadingRecapCalculatorTest {
     }
 
     @Test
+    fun `duplicate entries of the same series count as one title`() {
+        val dupInfos = infos + (
+            3L to RecapMangaInfo(3L, "Series One! (Official)", listOf("Action"), completedAndCaughtUp = false)
+            )
+        val events = listOf(
+            // Entry 1 read chapters 42 and 43; entry 3 (another source) re-read 42.
+            event(10, 1, LocalDate.of(2026, 12, 1), chapterNumber = 42.0),
+            event(11, 1, LocalDate.of(2026, 12, 1), chapterNumber = 43.0),
+            event(99, 3, LocalDate.of(2026, 12, 2), chapterNumber = 42.0),
+        )
+
+        val recap = ReadingRecapCalculator.calculate(
+            events,
+            dupInfos,
+            RecapPeriod.Month(YearMonth.of(2026, 12)),
+            zone,
+        )
+
+        recap.finishedChapters shouldBe 2
+        recap.distinctTitles shouldBe 1
+        recap.rankedTitles.size shouldBe 1
+        recap.rankedTitles.first().finishedChapters shouldBe 2
+        // Representative is the entry with the most distinct chapters (entry 1).
+        recap.rankedTitles.first().mangaId shouldBe 1L
+    }
+
+    @Test
+    fun `float and double readings of the same chapter number count once`() {
+        val events = listOf(
+            event(10, 1, LocalDate.of(2026, 12, 1), chapterNumber = 10.1f.toDouble()),
+            event(11, 1, LocalDate.of(2026, 12, 1), chapterNumber = 10.1),
+        )
+
+        val recap = ReadingRecapCalculator.calculate(
+            events,
+            infos,
+            RecapPeriod.Month(YearMonth.of(2026, 12)),
+            zone,
+        )
+
+        recap.finishedChapters shouldBe 1
+    }
+
+    @Test
     fun `monthly series includes zero months oldest first`() {
         val events = listOf(event(10, 1, LocalDate.of(2026, 12, 1)))
 
         val series = ReadingRecapCalculator.monthlySeries(
             events,
+            infos,
             zone,
             YearMonth.of(2027, 1),
             count = 3,
