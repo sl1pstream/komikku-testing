@@ -227,16 +227,26 @@ fun RecapStoryContent(
         }
     }
     val genreRepresentatives = remember(data) {
-        val reps = mutableMapOf<String, Long>()
+        // Candidates per genre in ranked order. Assign rarest genres first and prefer
+        // a cover not already used for another genre, so one broad top title does not
+        // end up illustrating every genre it happens to have.
+        val candidates = mutableMapOf<String, MutableList<Long>>()
         data.recap.rankedTitles.forEach { ranked ->
-            val manga = data.mangaById[ranked.mangaId]
-            manga?.genre?.flatMap { it.split(",") }
+            data.mangaById[ranked.mangaId]?.genre
+                ?.flatMap { it.split(",") }
                 ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.distinct()
                 ?.forEach { genre ->
-                    if (genre.isNotEmpty() && genre !in reps) {
-                        reps[genre] = ranked.mangaId
-                    }
+                    candidates.getOrPut(genre) { mutableListOf() }.add(ranked.mangaId)
                 }
+        }
+        val reps = mutableMapOf<String, Long>()
+        val used = mutableSetOf<Long>()
+        candidates.entries.sortedBy { it.value.size }.forEach { (genre, mangaIds) ->
+            val pick = mangaIds.firstOrNull { it !in used } ?: mangaIds.first()
+            reps[genre] = pick
+            used.add(pick)
         }
         reps.toImmutableMap()
     }
@@ -268,18 +278,26 @@ fun RecapStoryContent(
 
     fun saveCurrentPage() {
         scope.launch {
-            val result = withContext(Dispatchers.IO) {
+            // Layer snapshots must happen on the main thread; doing this on IO
+            // produced blank images. Only the file write goes to IO.
+            val bitmap = runCatching {
+                graphicsLayer.toImageBitmap().asAndroidBitmap()
+            }.getOrNull()
+            if (bitmap == null) {
+                Toast.makeText(context, failedMessage, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val name = "recap_" +
+                data.recap.period.key().replace(":", "-").lowercase(Locale.ROOT) +
+                "_" + page.name.lowercase(Locale.ROOT)
+            val saved = withContext(Dispatchers.IO) {
                 runCatching {
-                    val bitmap = graphicsLayer.toImageBitmap().asAndroidBitmap()
-                    val name = "recap_" +
-                        data.recap.period.key().replace(":", "-").lowercase(Locale.ROOT) +
-                        "_" + page.name.lowercase(Locale.ROOT)
                     ImageSaver(context).save(
                         Image.Cover(bitmap, name, Location.Pictures.create("Recap")),
                     )
-                }
+                }.isSuccess
             }
-            val message = if (result.isSuccess) savedMessage else failedMessage
+            val message = if (saved) savedMessage else failedMessage
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
