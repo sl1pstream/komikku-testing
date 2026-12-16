@@ -2,6 +2,7 @@ package tachiyomi.domain.history.repository
 
 import kotlinx.coroutines.flow.Flow
 import tachiyomi.domain.history.model.History
+import tachiyomi.domain.history.model.HistoryEvent
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
 
@@ -26,6 +27,16 @@ interface HistoryRepository {
     suspend fun resetHistory(historyIds: List<Long>)
 
     suspend fun resetHistoryByMangaIds(mangaIds: List<Long>)
+
+    suspend fun getAllHistoryEvents(): List<HistoryEvent>
+
+    suspend fun insertHistoryEvent(historyEvent: HistoryEvent)
+
+    /**
+     * Inserts one BACKFILL event per existing history row when no events exist yet.
+     * Returns how many events were inserted (0 when already seeded).
+     */
+    suspend fun backfillHistoryEventsIfEmpty(): Long
     // KMK <--
 
     suspend fun deleteAllHistory(): Boolean
