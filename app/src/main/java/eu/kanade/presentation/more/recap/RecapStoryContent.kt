@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -44,21 +46,16 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toIntSize
 import coil3.asDrawable
 import coil3.compose.AsyncImage
 import coil3.imageLoader
@@ -269,19 +266,34 @@ fun RecapStoryContent(
     }
     val foreground = scheme.onBackground
 
-    val graphicsLayer = rememberGraphicsLayer()
     val densityValue = LocalDensity.current
-    val layoutDirectionValue = LocalLayoutDirection.current
+    val localView = LocalView.current
+    val statusTopPx = WindowInsets.statusBars.getTop(densityValue)
     val scope = rememberCoroutineScope()
     val savedMessage = stringResource(KMR.strings.recap_saved)
     val failedMessage = stringResource(KMR.strings.recap_save_failed)
 
     fun saveCurrentPage() {
         scope.launch {
-            // Layer snapshots must happen on the main thread; doing this on IO
-            // produced blank images. Only the file write goes to IO.
+            // Capture by drawing the hosting compose view, then crop away the
+            // progress segments/buttons overlay at the top (status inset + the
+            // 8dp + 3dp + 48dp + 8dp controls column). GraphicsLayer snapshots
+            // in this Compose version produced blank images, hence the View path.
             val bitmap = runCatching {
-                graphicsLayer.toImageBitmap().asAndroidBitmap()
+                val full = Bitmap.createBitmap(
+                    localView.width,
+                    localView.height,
+                    Bitmap.Config.ARGB_8888,
+                )
+                localView.draw(android.graphics.Canvas(full))
+                val controlsHeightPx = statusTopPx + densityValue.run { 67.dp.roundToPx() }
+                val cropped = if (controlsHeightPx in 0 until full.height) {
+                    Bitmap.createBitmap(full, 0, controlsHeightPx, full.width, full.height - controlsHeightPx)
+                } else {
+                    full
+                }
+                if (cropped !== full) full.recycle()
+                cropped
             }.getOrNull()
             if (bitmap == null) {
                 Toast.makeText(context, failedMessage, Toast.LENGTH_SHORT).show()
@@ -311,15 +323,6 @@ fun RecapStoryContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .drawWithContent {
-                        val drawScope = this
-                        graphicsLayer.record(
-                            density = densityValue,
-                            layoutDirection = layoutDirectionValue,
-                            size = size.toIntSize(),
-                        ) { drawScope.drawContent() }
-                        drawLayer(graphicsLayer)
-                    }
                     .onSizeChanged { containerWidth = it.width }
                     .pointerInput(pages) {
                         detectTapGestures(
