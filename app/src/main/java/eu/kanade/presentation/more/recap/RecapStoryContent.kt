@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
@@ -44,6 +45,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -58,7 +60,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import coil3.asDrawable
-import coil3.compose.AsyncImage
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -155,13 +156,32 @@ private suspend fun loadCoverColors(
 private fun CoverBackdrop(manga: Manga?, seed: Color) {
     if (manga == null) return
     Box(modifier = Modifier.fillMaxSize()) {
-        AsyncImage(
+        coil3.compose.SubcomposeAsyncImage(
             model = manga.asMangaCover(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
                 .alpha(0.32f),
+            error = {
+                // KMK -->
+                // Show a visible placeholder instead of a blank backdrop when the
+                // cover cannot be loaded (e.g. auth-required sources).
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(seed.copy(alpha = 0.35f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = androidx.compose.ui.res.painterResource(eu.kanade.tachiyomi.R.drawable.cover_error_vector),
+                        contentDescription = null,
+                        tint = seed,
+                        modifier = Modifier.size(72.dp),
+                    )
+                }
+                // KMK <--
+            },
         )
         Box(
             modifier = Modifier
