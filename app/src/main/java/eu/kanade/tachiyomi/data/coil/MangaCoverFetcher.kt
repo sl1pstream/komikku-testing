@@ -88,26 +88,6 @@ class MangaCoverFetcher(
      * Called each time a cover is displayed
      */
     override suspend fun fetch(): FetchResult {
-        // KMK -->
-        return try {
-            fetchInternal()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            val host = runCatching { java.net.URI(url).host }.getOrNull()
-            logcat(LogPriority.ERROR) {
-                "Cover fetch failed for manga ${mangaCover.mangaId} source ${mangaCover.sourceId} " +
-                    "host=$host resolvedSource=${sourceLazy.value?.javaClass?.simpleName} " +
-                    "error=${e.javaClass.simpleName}: ${e.message}"
-            }
-            throw e
-        }
-        // KMK <--
-    }
-
-    // KMK -->
-    private suspend fun fetchInternal(): FetchResult {
-        // KMK <--
         // Use custom cover if exists
         val useCustomCover = options.extras.getOrDefault(USE_CUSTOM_COVER_KEY)
         if (useCustomCover) {
@@ -131,9 +111,7 @@ class MangaCoverFetcher(
             Type.URL -> httpLoader()
             null -> error("Invalid image")
         }
-        // KMK -->
     }
-    // KMK <--
 
     private fun fileLoader(file: File): FetchResult {
         // KMK -->
@@ -246,11 +224,6 @@ class MangaCoverFetcher(
         val client = sourceLazy.value?.client ?: callFactoryLazy.value
         val response = client.newCall(newRequest()).await()
         if (!response.isSuccessful && response.code != HTTP_NOT_MODIFIED) {
-            // KMK -->
-            logcat(LogPriority.ERROR) {
-                "Cover fetch failed HTTP ${response.code} for manga ${mangaCover.mangaId} source ${mangaCover.sourceId}"
-            }
-            // KMK <--
             response.close()
             throw IOException(response.message)
         }
