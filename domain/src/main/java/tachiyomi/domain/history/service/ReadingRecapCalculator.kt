@@ -9,6 +9,7 @@ import tachiyomi.domain.history.model.PeriodRecap
 import tachiyomi.domain.history.model.RankedManga
 import tachiyomi.domain.history.model.RecapMangaInfo
 import tachiyomi.domain.history.model.RecapPeriod
+import tachiyomi.domain.history.model.StatsRecapData
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -145,8 +146,43 @@ object ReadingRecapCalculator {
         mangaInfos: Map<Long, RecapMangaInfo>,
         period: RecapPeriod,
         zone: ZoneId,
-    ): PeriodRecap {
+    ): PeriodRecap = calculateFromDecorated(decorate(events, mangaInfos, zone), mangaInfos, period, zone)
+
+    /** [calculate] for several periods over a single decoration of the events. */
+    fun calculatePeriods(
+        events: List<HistoryEvent>,
+        mangaInfos: Map<Long, RecapMangaInfo>,
+        zone: ZoneId,
+        periods: List<RecapPeriod>,
+    ): List<PeriodRecap> {
         val all = decorate(events, mangaInfos, zone)
+        return periods.map { calculateFromDecorated(all, mangaInfos, it, zone) }
+    }
+
+    /** Month + year recaps and both chart series over a single decoration. */
+    fun calculateStats(
+        events: List<HistoryEvent>,
+        mangaInfos: Map<Long, RecapMangaInfo>,
+        zone: ZoneId,
+        today: LocalDate,
+    ): StatsRecapData {
+        val all = decorate(events, mangaInfos, zone)
+        val monthPeriod = RecapPeriod.Month(YearMonth.from(today))
+        val yearPeriod = RecapPeriod.Year(today.year)
+        return StatsRecapData(
+            monthRecap = calculateFromDecorated(all, mangaInfos, monthPeriod, zone),
+            yearRecap = calculateFromDecorated(all, mangaInfos, yearPeriod, zone),
+            monthlySeries = monthlySeriesFromDecorated(all, YearMonth.from(today), count = 12),
+            dailySeries = dailySeriesFromDecorated(all, today, days = 119),
+        )
+    }
+
+    private fun calculateFromDecorated(
+        all: List<DecoratedEvent>,
+        mangaInfos: Map<Long, RecapMangaInfo>,
+        period: RecapPeriod,
+        zone: ZoneId,
+    ): PeriodRecap {
         val (start, end) = period.range(zone)
         val startMs = start.toEpochMilli()
         val endMs = end.toEpochMilli()
@@ -279,16 +315,12 @@ object ReadingRecapCalculator {
         )
     }
 
-    /** The [count] months ending at [endMonth] (inclusive), oldest first, zeros included. */
-    fun monthlySeries(
-        events: List<HistoryEvent>,
-        mangaInfos: Map<Long, RecapMangaInfo>,
-        zone: ZoneId,
+    private fun monthlySeriesFromDecorated(
+        all: List<DecoratedEvent>,
         endMonth: YearMonth,
-        count: Int = 12,
+        count: Int,
     ): List<MonthBucket> {
         val months = (0 until count).map { endMonth.minusMonths((count - 1 - it).toLong()) }
-        val all = decorate(events, mangaInfos, zone)
 
         fun monthOf(decorated: DecoratedEvent): YearMonth = YearMonth.from(decorated.date)
 
@@ -305,16 +337,11 @@ object ReadingRecapCalculator {
         }
     }
 
-    /** The [days] days ending at [endDate] (inclusive), oldest first, zeros included. */
-    fun dailySeries(
-        events: List<HistoryEvent>,
-        mangaInfos: Map<Long, RecapMangaInfo>,
-        zone: ZoneId,
+    private fun dailySeriesFromDecorated(
+        all: List<DecoratedEvent>,
         endDate: LocalDate,
         days: Int,
     ): List<DayBucket> {
-        val all = decorate(events, mangaInfos, zone)
-
         val finishedByDay = all.filter { it.event.finished }.groupBy { it.date }
             .mapValues { (_, dayEvents) -> dayEvents.distinctChapterCount() }
         val millisecondsByDay = all.groupingBy { it.date }
@@ -328,6 +355,24 @@ object ReadingRecapCalculator {
             )
         }
     }
+
+    /** The [count] months ending at [endMonth] (inclusive), oldest first, zeros included. */
+    fun monthlySeries(
+        events: List<HistoryEvent>,
+        mangaInfos: Map<Long, RecapMangaInfo>,
+        zone: ZoneId,
+        endMonth: YearMonth,
+        count: Int = 12,
+    ): List<MonthBucket> = monthlySeriesFromDecorated(decorate(events, mangaInfos, zone), endMonth, count)
+
+    /** The [days] days ending at [endDate] (inclusive), oldest first, zeros included. */
+    fun dailySeries(
+        events: List<HistoryEvent>,
+        mangaInfos: Map<Long, RecapMangaInfo>,
+        zone: ZoneId,
+        endDate: LocalDate,
+        days: Int,
+    ): List<DayBucket> = dailySeriesFromDecorated(decorate(events, mangaInfos, zone), endDate, days)
 
     private fun longestStreak(sortedDates: List<LocalDate>): Int {
         if (sortedDates.isEmpty()) return 0
