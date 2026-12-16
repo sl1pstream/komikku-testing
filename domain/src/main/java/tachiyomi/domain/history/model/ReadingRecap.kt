@@ -64,6 +64,8 @@ data class RecapMangaInfo(
     val completedAndCaughtUp: Boolean,
     /** A cover thumbnail URL is known for this entry (representative tie-break). */
     val hasCover: Boolean = true,
+    /** This entry is in the library (favorites have on-disk covers; representative tie-break). */
+    val isLibrary: Boolean = false,
 )
 
 data class RankedManga(

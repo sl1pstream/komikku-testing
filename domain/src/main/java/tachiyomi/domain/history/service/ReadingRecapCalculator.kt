@@ -27,11 +27,30 @@ import java.util.Locale
  * chapter number finished twice — re-read, or read via a duplicate entry/row —
  * counts once. Time (milliseconds, the reader's native unit) comes from every
  * counted session, finished or not, re-reads included.
+ *
+ * Events are decorated once per calculation (title group, distinct-chapter key and
+ * local date precomputed per event) so large histories stay fast.
  */
 object ReadingRecapCalculator {
 
     /** A chapter finished within this long after upload counts as "kept up with". */
     const val KEPT_UP_WINDOW_MS = 14L * 24 * 60 * 60 * 1000
+
+    private val PARENS_REGEX = Regex("\\([^)]*\\)")
+    private val BRACKETS_REGEX = Regex("\\[[^]]*]")
+    private val NON_ALNUM_REGEX = Regex("[^a-z0-9]+")
+    private val WHITESPACE_REGEX = Regex("\\s+")
+
+    private val titleSuffixWords = setOf(
+        "manhwa", "manhua", "manga", "webtoon", "official", "digital", "color", "colour", "colored", "coloured",
+    )
+
+    private data class DecoratedEvent(
+        val event: HistoryEvent,
+        val groupKey: String,
+        val chapterKey: String,
+        val date: LocalDate,
+    )
 
     private fun counting(events: List<HistoryEvent>): List<HistoryEvent> = events.filter {
         it.kind == HistoryEventKind.READ || it.kind == HistoryEventKind.BACKFILL
@@ -43,17 +62,13 @@ object ReadingRecapCalculator {
      * qualifiers ("(Official)") and punctuation are ignored; titles that normalize
      * to nothing (e.g. non-Latin scripts) stay per-entry.
      */
-    private val titleSuffixWords = setOf(
-        "manhwa", "manhua", "manga", "webtoon", "official", "digital", "color", "colour", "colored", "coloured",
-    )
-
     private fun titleGroupKey(title: String): String {
         val words = title.lowercase(Locale.ROOT)
-            .replace(Regex("\\([^)]*\\)"), " ")
-            .replace(Regex("\\[[^]]*]"), " ")
-            .replace(Regex("[^a-z0-9]+"), " ")
+            .replace(PARENS_REGEX, " ")
+            .replace(BRACKETS_REGEX, " ")
+            .replace(NON_ALNUM_REGEX, " ")
             .trim()
-            .split(Regex("\\s+"))
+            .split(WHITESPACE_REGEX)
             .filter { it.isNotEmpty() }
         // Drop trailing format/source words ("... Manhwa", "... Official") repeatedly
         // so entries of the same series from different sources still group together.
@@ -72,38 +87,54 @@ object ReadingRecapCalculator {
      * number when recognized (rounded to 2 decimals so Float-sourced and
      * Double-sourced readings of the same number match), else the concrete row.
      */
-    private fun distinctChapterKey(
-        event: HistoryEvent,
+    private fun distinctChapterKey(event: HistoryEvent, groupKey: String): String =
+        if (event.chapterNumber > 0.0) {
+            val number = String.format(Locale.US, "%.2f", event.chapterNumber)
+            "n:$groupKey:$number"
+        } else {
+            "c:${event.chapterId}"
+        }
+
+    private fun decorate(
+        events: List<HistoryEvent>,
         mangaInfos: Map<Long, RecapMangaInfo>,
-    ): String = if (event.chapterNumber > 0.0) {
-        val number = String.format(Locale.US, "%.2f", event.chapterNumber)
-        "n:${groupKeyOf(event.mangaId, mangaInfos)}:$number"
-    } else {
-        "c:${event.chapterId}"
+        zone: ZoneId,
+    ): List<DecoratedEvent> {
+        // Title normalization is the expensive part; do it once per distinct manga.
+        val groupCache = mutableMapOf<Long, String>()
+        fun groupFor(mangaId: Long): String =
+            groupCache.getOrPut(mangaId) { groupKeyOf(mangaId, mangaInfos) }
+
+        return counting(events).map { event ->
+            val group = groupFor(event.mangaId)
+            DecoratedEvent(
+                event = event,
+                groupKey = group,
+                chapterKey = distinctChapterKey(event, group),
+                date = Instant.ofEpochMilli(event.readAt).atZone(zone).toLocalDate(),
+            )
+        }
     }
 
-    private fun List<HistoryEvent>.distinctChapterCount(
-        mangaInfos: Map<Long, RecapMangaInfo>,
-    ): Int = map { distinctChapterKey(it, mangaInfos) }.distinct().size
+    private fun List<DecoratedEvent>.distinctChapterCount(): Int =
+        map { it.chapterKey }.distinct().size
 
-    /** The entry that best represents a title group: most distinct chapters, then latest. */
+    /** The entry that best represents a title group: most distinct chapters, then a library entry with a cover, then latest. */
     private fun representativeMangaId(
-        groupEvents: List<HistoryEvent>,
+        groupEvents: List<DecoratedEvent>,
         mangaInfos: Map<Long, RecapMangaInfo>,
         filter: (Long) -> Boolean = { true },
     ): Long {
-        val perEntry = groupEvents
-            .groupBy { it.mangaId }
-            .entries
-            .filter { (mangaId, _) -> filter(mangaId) }
-        val pool = perEntry.ifEmpty { groupEvents.groupBy { it.mangaId }.entries }
+        val perEntry = groupEvents.groupBy { it.event.mangaId }
+        val pool = perEntry.entries.filter { (mangaId, _) -> filter(mangaId) }.ifEmpty { perEntry.entries }
         return pool
             .sortedWith(
-                compareByDescending<Map.Entry<Long, List<HistoryEvent>>> { (_, events) ->
-                    events.distinctChapterCount(mangaInfos)
+                compareByDescending<Map.Entry<Long, List<DecoratedEvent>>> { (_, events) ->
+                    events.distinctChapterCount()
                 }
+                    .thenByDescending { (mangaId, _) -> mangaInfos[mangaId]?.isLibrary == true }
                     .thenByDescending { (mangaId, _) -> mangaInfos[mangaId]?.hasCover == true }
-                    .thenByDescending { (_, events) -> events.maxOf { it.readAt } }
+                    .thenByDescending { (_, events) -> events.maxOf { it.event.readAt } }
                     .thenBy { (mangaId, _) -> mangaId },
             )
             .first().key
@@ -115,23 +146,20 @@ object ReadingRecapCalculator {
         period: RecapPeriod,
         zone: ZoneId,
     ): PeriodRecap {
-        val all = counting(events)
+        val all = decorate(events, mangaInfos, zone)
         val (start, end) = period.range(zone)
-        val inPeriod = all.filter { it.readAt >= start.toEpochMilli() && it.readAt < end.toEpochMilli() }
-        val finished = inPeriod.filter { it.finished }
+        val startMs = start.toEpochMilli()
+        val endMs = end.toEpochMilli()
+        val inPeriod = all.filter { it.event.readAt in startMs until endMs }
+        val finished = inPeriod.filter { it.event.finished }
 
-        fun dateOf(event: HistoryEvent): LocalDate =
-            Instant.ofEpochMilli(event.readAt).atZone(zone).toLocalDate()
+        val millisByGroup = inPeriod.groupingBy { it.groupKey }.fold(0L) { acc, e -> acc + e.event.milliseconds }
 
-        fun groupOf(event: HistoryEvent): String = groupKeyOf(event.mangaId, mangaInfos)
-
-        val millisByGroup = inPeriod.groupingBy { groupOf(it) }.fold(0L) { acc, e -> acc + e.milliseconds }
-
-        val ranked = finished.groupBy { groupOf(it) }.entries
+        val ranked = finished.groupBy { it.groupKey }.entries
             .map { (group, groupEvents) ->
                 RankedManga(
                     mangaId = representativeMangaId(groupEvents, mangaInfos),
-                    finishedChapters = groupEvents.distinctChapterCount(mangaInfos),
+                    finishedChapters = groupEvents.distinctChapterCount(),
                     milliseconds = millisByGroup[group] ?: 0L,
                 )
             }
@@ -141,21 +169,21 @@ object ReadingRecapCalculator {
                     .thenBy { it.mangaId },
             )
 
-        val firstEventByGroup = all.groupingBy { groupOf(it) }.fold(Long.MAX_VALUE) { acc, e ->
-            minOf(acc, e.readAt)
+        val firstEventByGroup = all.groupingBy { it.groupKey }.fold(Long.MAX_VALUE) { acc, e ->
+            minOf(acc, e.event.readAt)
         }
         val startedTitles = inPeriod
-            .map { groupOf(it) }
+            .map { it.groupKey }
             .distinct()
             .count { group ->
                 val first = firstEventByGroup[group]
-                first != null && first >= start.toEpochMilli() && first < end.toEpochMilli()
+                first != null && first in startMs until endMs
             }
 
-        val completed = finished.groupBy { groupOf(it) }.entries
+        val completed = finished.groupBy { it.groupKey }.entries
             .filter { (_, groupEvents) ->
                 // Any entry of the group that is complete and caught up.
-                groupEvents.map { it.mangaId }.distinct()
+                groupEvents.map { it.event.mangaId }.distinct()
                     .any { mangaInfos[it]?.completedAndCaughtUp == true }
             }
             .map { (_, groupEvents) ->
@@ -168,15 +196,15 @@ object ReadingRecapCalculator {
         // Genres count distinct chapters too, so a re-read does not inflate taste.
         val genreCounts = mutableMapOf<String, Int>()
         val seenGenreChapters = mutableSetOf<Pair<String, String>>()
-        finished.forEach { event ->
-            val key = distinctChapterKey(event, mangaInfos)
-            mangaInfos[event.mangaId]?.genres
-                ?.flatMap { it.split(",") }
-                ?.map { it.trim() }
-                ?.filter { it.isNotEmpty() }
-                ?.distinct()
-                ?.forEach { genre ->
-                    if (seenGenreChapters.add(genre to key)) {
+        finished.forEach { decorated ->
+            val info = mangaInfos[decorated.event.mangaId] ?: return@forEach
+            info.genres
+                .flatMap { it.split(",") }
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .forEach { genre ->
+                    if (seenGenreChapters.add(genre to decorated.chapterKey)) {
                         genreCounts[genre] = (genreCounts[genre] ?: 0) + 1
                     }
                 }
@@ -185,14 +213,14 @@ object ReadingRecapCalculator {
             .map { NamedCount(it.key, it.value) }
             .sortedWith(compareByDescending<NamedCount> { it.count }.thenBy { it.name })
 
-        val chaptersByDay = finished.groupBy { dateOf(it) }
-            .mapValues { (_, dayEvents) -> dayEvents.distinctChapterCount(mangaInfos) }
-        val millisecondsByDay = inPeriod.groupingBy { dateOf(it) }
-            .fold(0L) { acc, e -> acc + e.milliseconds }
-        val activeDates = inPeriod.map { dateOf(it) }.distinct().sorted()
+        val chaptersByDay = finished.groupBy { it.date }
+            .mapValues { (_, dayEvents) -> dayEvents.distinctChapterCount() }
+        val millisecondsByDay = inPeriod.groupingBy { it.date }
+            .fold(0L) { acc, e -> acc + e.event.milliseconds }
+        val activeDates = inPeriod.map { it.date }.distinct().sorted()
 
         val chaptersByWeekday = DayOfWeek.entries.associateWith { day ->
-            finished.filter { dateOf(it).dayOfWeek == day }.distinctChapterCount(mangaInfos)
+            finished.filter { it.date.dayOfWeek == day }.distinctChapterCount()
         }
         val busiestWeekday = chaptersByWeekday.maxByOrNull { it.value }
             ?.takeIf { it.value > 0 }
@@ -203,32 +231,33 @@ object ReadingRecapCalculator {
             .firstOrNull()
 
         val keptUpGroups = finished
-            .filter { event ->
+            .filter { decorated ->
+                val event = decorated.event
                 event.chapterUploadAt > 0 &&
                     event.readAt - event.chapterUploadAt in 0..KEPT_UP_WINDOW_MS
             }
-            .groupBy { groupOf(it) }
+            .groupBy { it.groupKey }
         val keptUpMangaIds = keptUpGroups.entries
             .map { (_, groupEvents) ->
                 // The entry whose kept-up read was most recent represents the group.
-                groupEvents.maxBy { it.readAt }.mangaId
+                groupEvents.maxBy { it.event.readAt }.event.mangaId
             }
             .sorted()
 
-        val nightSessions = inPeriod.count { event ->
-            val hour = Instant.ofEpochMilli(event.readAt).atZone(zone).hour
+        val nightSessions = inPeriod.count { decorated ->
+            val hour = Instant.ofEpochMilli(decorated.event.readAt).atZone(zone).hour
             hour >= 22 || hour < 5
         }
 
-        val distinctFinished = finished.distinctChapterCount(mangaInfos)
+        val distinctFinished = finished.distinctChapterCount()
 
         return PeriodRecap(
             period = period,
             finishedChapters = distinctFinished,
             distinctChapters = distinctFinished,
-            totalMilliseconds = inPeriod.sumOf { it.milliseconds },
+            totalMilliseconds = inPeriod.sumOf { it.event.milliseconds },
             activeDays = activeDates.size,
-            distinctTitles = inPeriod.map { groupOf(it) }.distinct().size,
+            distinctTitles = inPeriod.map { it.groupKey }.distinct().size,
             startedTitles = startedTitles,
             completedMangaIds = completed,
             rankedTitles = ranked,
@@ -243,10 +272,10 @@ object ReadingRecapCalculator {
             keptUpMangaIds = keptUpMangaIds,
             chaptersByDay = chaptersByDay,
             millisecondsByDay = millisecondsByDay,
-            finishedByMonth = finished.groupBy { YearMonth.from(dateOf(it)) }
-                .mapValues { (_, monthEvents) -> monthEvents.distinctChapterCount(mangaInfos) },
-            millisecondsByMonth = inPeriod.groupingBy { YearMonth.from(dateOf(it)) }
-                .fold(0L) { acc, e -> acc + e.milliseconds },
+            finishedByMonth = finished.groupBy { YearMonth.from(it.date) }
+                .mapValues { (_, monthEvents) -> monthEvents.distinctChapterCount() },
+            millisecondsByMonth = inPeriod.groupingBy { YearMonth.from(it.date) }
+                .fold(0L) { acc, e -> acc + e.event.milliseconds },
         )
     }
 
@@ -259,15 +288,14 @@ object ReadingRecapCalculator {
         count: Int = 12,
     ): List<MonthBucket> {
         val months = (0 until count).map { endMonth.minusMonths((count - 1 - it).toLong()) }
-        val all = counting(events)
+        val all = decorate(events, mangaInfos, zone)
 
-        fun monthOf(event: HistoryEvent): YearMonth =
-            YearMonth.from(Instant.ofEpochMilli(event.readAt).atZone(zone))
+        fun monthOf(decorated: DecoratedEvent): YearMonth = YearMonth.from(decorated.date)
 
-        val finishedByMonth = all.filter { it.finished }.groupBy { monthOf(it) }
-            .mapValues { (_, monthEvents) -> monthEvents.distinctChapterCount(mangaInfos) }
+        val finishedByMonth = all.filter { it.event.finished }.groupBy { monthOf(it) }
+            .mapValues { (_, monthEvents) -> monthEvents.distinctChapterCount() }
         val millisecondsByMonth = all.groupingBy { monthOf(it) }
-            .fold(0L) { acc, e -> acc + e.milliseconds }
+            .fold(0L) { acc, e -> acc + e.event.milliseconds }
         return months.map { month ->
             MonthBucket(
                 yearMonth = month,
@@ -285,14 +313,12 @@ object ReadingRecapCalculator {
         endDate: LocalDate,
         days: Int,
     ): List<DayBucket> {
-        val all = counting(events)
-        fun dateOf(event: HistoryEvent): LocalDate =
-            Instant.ofEpochMilli(event.readAt).atZone(zone).toLocalDate()
+        val all = decorate(events, mangaInfos, zone)
 
-        val finishedByDay = all.filter { it.finished }.groupBy { dateOf(it) }
-            .mapValues { (_, dayEvents) -> dayEvents.distinctChapterCount(mangaInfos) }
-        val millisecondsByDay = all.groupingBy { dateOf(it) }
-            .fold(0L) { acc, e -> acc + e.milliseconds }
+        val finishedByDay = all.filter { it.event.finished }.groupBy { it.date }
+            .mapValues { (_, dayEvents) -> dayEvents.distinctChapterCount() }
+        val millisecondsByDay = all.groupingBy { it.date }
+            .fold(0L) { acc, e -> acc + e.event.milliseconds }
         return (0 until days).map { offset ->
             val date = endDate.minusDays((days - 1 - offset).toLong())
             DayBucket(

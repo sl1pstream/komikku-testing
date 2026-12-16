@@ -103,6 +103,7 @@ internal suspend fun buildRecapMangaData(
             completedAndCaughtUp = entry.manga.status.toInt() == SManga.COMPLETED &&
                 entry.unreadCount == 0L,
             hasCover = !entry.manga.thumbnailUrl.isNullOrBlank(),
+            isLibrary = true,
         )
     }.toMutableMap()
 
@@ -121,6 +122,7 @@ internal suspend fun buildRecapMangaData(
             // Unread state is unknown outside the library; treat as not completed.
             completedAndCaughtUp = false,
             hasCover = !manga.thumbnailUrl.isNullOrBlank(),
+            isLibrary = manga.favorite,
         )
     }
     return infos to mangaById
