@@ -3,32 +3,72 @@ package eu.kanade.tachiyomi.ui.home
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastForEach
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -58,6 +98,8 @@ import soup.compose.material.motion.animation.materialFadeThroughIn
 import soup.compose.material.motion.animation.materialFadeThroughOut
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.FloatingBarInsets
+import tachiyomi.presentation.core.components.material.LocalFloatingBarInsets
 import tachiyomi.presentation.core.components.material.NavigationBar
 import tachiyomi.presentation.core.components.material.NavigationRail
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -96,6 +138,11 @@ object HomeScreen : Screen() {
         val alwaysShowLabel by remember {
             Injekt.get<UiPreferences>().bottomBarLabels.asState(scope)
         }
+        // KMK -->
+        val floatingNavBar by remember {
+            Injekt.get<UiPreferences>().floatingNavBar.asState(scope)
+        }
+        // KMK <--
         // SY <--
 
         TabNavigator(
@@ -104,6 +151,18 @@ object HomeScreen : Screen() {
         ) { tabNavigator ->
             // Provide usable navigator to content screen
             CompositionLocalProvider(LocalNavigator provides navigator) {
+                // KMK -->
+                val tabletUi = isTabletUi()
+                val useFloatingBar = floatingNavBar && !tabletUi
+                val shownTabs = TABS.fastFilter { it.isEnabled() }
+                val bottomNavVisible by produceState(initialValue = true) {
+                    showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
+                }
+                // Read at layout time, so the bar sliding away relayouts the tabs without recomposing them
+                val barHeight = remember { mutableIntStateOf(0) }
+                val floatingShown by rememberUpdatedState(useFloatingBar && bottomNavVisible)
+                val floatingBarInsets = remember { FloatingBarInsets { if (floatingShown) barHeight.intValue else 0 } }
+                // KMK <--
                 Scaffold(
                     startBar = {
                         if (isTabletUi()) {
@@ -119,48 +178,80 @@ object HomeScreen : Screen() {
                         }
                     },
                     bottomBar = {
-                        if (!isTabletUi()) {
-                            val bottomNavVisible by produceState(initialValue = true) {
-                                showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
-                            }
+                        // KMK -->
+                        if (!tabletUi && !floatingNavBar) {
+                            // KMK <--
                             AnimatedVisibility(
                                 visible = bottomNavVisible,
                                 enter = expandVertically(),
                                 exit = shrinkVertically(),
                             ) {
                                 NavigationBar {
-                                    TABS
-                                        // SY -->
-                                        .fastFilter { it.isEnabled() }
-                                        // SY <--
-                                        .fastForEach {
-                                            NavigationBarItem(it/* SY --> */, alwaysShowLabel/* SY <-- */)
-                                        }
+                                    // KMK -->
+                                    shownTabs.fastForEach {
+                                        NavigationBarItem(it, alwaysShowLabel)
+                                    }
+                                    // KMK <--
                                 }
                             }
+                            // KMK -->
                         }
+                        // KMK <--
                     },
                     contentWindowInsets = WindowInsets(0),
                 ) { contentPadding ->
-                    Box(
-                        modifier = Modifier
-                            .padding(contentPadding)
-                            .consumeWindowInsets(contentPadding),
-                    ) {
-                        AnimatedContent(
-                            targetState = tabNavigator.current,
-                            transitionSpec = {
-                                materialFadeThroughIn(initialScale = 1f, durationMillis = TabFadeDuration) togetherWith
-                                    materialFadeThroughOut(durationMillis = TabFadeDuration)
-                            },
-                            label = "tabContent",
-                            contentKey = { it.key },
+                    // KMK -->
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .padding(contentPadding)
+                                .consumeWindowInsets(contentPadding),
                         ) {
-                            tabNavigator.saveableState(key = "currentTab", it) {
-                                it.Content()
+                            // The tabs draw under the bar; their Scaffolds keep content clear of it
+                            // through LocalFloatingBarInsets
+                            CompositionLocalProvider(LocalFloatingBarInsets provides floatingBarInsets) {
+                                AnimatedContent(
+                                    targetState = tabNavigator.current,
+                                    transitionSpec = {
+                                        materialFadeThroughIn(initialScale = 1f, durationMillis = TabFadeDuration) togetherWith
+                                            materialFadeThroughOut(durationMillis = TabFadeDuration)
+                                    },
+                                    label = "tabContent",
+                                    contentKey = { it.key },
+                                ) {
+                                    tabNavigator.saveableState(key = "currentTab", it) {
+                                        it.Content()
+                                    }
+                                }
+                            }
+                        }
+                        if (useFloatingBar) {
+                            AnimatedVisibility(
+                                visible = bottomNavVisible,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .onSizeChanged { barHeight.intValue = it.height },
+                                enter = slideInVertically { it } + fadeIn(),
+                                exit = slideOutVertically { it } + fadeOut(),
+                            ) {
+                                FloatingTabBar(
+                                    tabs = shownTabs,
+                                    selectedIndex = shownTabs.indexOfFirst { it::class == tabNavigator.current::class }
+                                        .coerceAtLeast(0),
+                                    showSelectedLabel = alwaysShowLabel,
+                                    badge = { tabBadge(it) },
+                                    onClick = { tab ->
+                                        if (tab::class != tabNavigator.current::class) {
+                                            tabNavigator.current = tab
+                                        } else {
+                                            scope.launch { tab.onReselect(navigator) }
+                                        }
+                                    },
+                                )
                             }
                         }
                     }
+                    // KMK <--
                 }
             }
 
@@ -276,55 +367,56 @@ object HomeScreen : Screen() {
         )
     }
 
+    // KMK -->
+    @Composable
+    private fun tabBadge(tab: eu.kanade.presentation.util.Tab): (@Composable () -> Unit)? {
+        val count by produceState(initialValue = 0, tab) {
+            when {
+                tab is UpdatesTab -> {
+                    val pref = Injekt.get<LibraryPreferences>()
+                    combine(
+                        pref.newShowUpdatesCount.changes(),
+                        pref.newUpdatesCount.changes(),
+                    ) { show, count -> if (show) count else 0 }
+                        .collectLatest { value = it }
+                }
+                BrowseTab::class.isInstance(tab) -> {
+                    Injekt.get<SourcePreferences>().extensionUpdatesCount.changes()
+                        .collectLatest { value = it }
+                }
+                else -> value = 0
+            }
+        }
+        if (count <= 0) return null
+        return {
+            Badge {
+                val desc = when {
+                    tab is UpdatesTab -> pluralStringResource(
+                        MR.plurals.notification_chapters_generic,
+                        count = count,
+                        count,
+                    )
+                    BrowseTab::class.isInstance(tab) -> pluralStringResource(
+                        MR.plurals.update_check_notification_ext_updates,
+                        count = count,
+                        count,
+                    )
+                    else -> null
+                }
+                Text(
+                    text = count.toString(),
+                    modifier = Modifier.semantics {
+                        if (desc != null) contentDescription = desc
+                    },
+                )
+            }
+        }
+    }
+
     @Composable
     private fun NavigationIconItem(tab: eu.kanade.presentation.util.Tab) {
         BadgedBox(
-            badge = {
-                when {
-                    tab is UpdatesTab -> {
-                        val count by produceState(initialValue = 0) {
-                            val pref = Injekt.get<LibraryPreferences>()
-                            combine(
-                                pref.newShowUpdatesCount.changes(),
-                                pref.newUpdatesCount.changes(),
-                            ) { show, count -> if (show) count else 0 }
-                                .collectLatest { value = it }
-                        }
-                        if (count > 0) {
-                            Badge {
-                                val desc = pluralStringResource(
-                                    MR.plurals.notification_chapters_generic,
-                                    count = count,
-                                    count,
-                                )
-                                Text(
-                                    text = count.toString(),
-                                    modifier = Modifier.semantics { contentDescription = desc },
-                                )
-                            }
-                        }
-                    }
-                    BrowseTab::class.isInstance(tab) -> {
-                        val count by produceState(initialValue = 0) {
-                            Injekt.get<SourcePreferences>().extensionUpdatesCount.changes()
-                                .collectLatest { value = it }
-                        }
-                        if (count > 0) {
-                            Badge {
-                                val desc = pluralStringResource(
-                                    MR.plurals.update_check_notification_ext_updates,
-                                    count = count,
-                                    count,
-                                )
-                                Text(
-                                    text = count.toString(),
-                                    modifier = Modifier.semantics { contentDescription = desc },
-                                )
-                            }
-                        }
-                    }
-                }
-            },
+            badge = { tabBadge(tab)?.invoke() },
         ) {
             Icon(
                 painter = tab.options.icon!!,
@@ -332,6 +424,162 @@ object HomeScreen : Screen() {
             )
         }
     }
+    // KMK <--
+
+    // KMK -->
+    private val FloatingBarPadding = 8.dp
+    private val FloatingTabSpacing = 2.dp
+    private val FloatingTabItemSize = 48.dp
+    private val FloatingTabIconSize = 24.dp
+    private val FloatingTabPadding = 12.dp
+    private val FloatingSelectedPadding = 16.dp
+
+    @Composable
+    private fun FloatingTabBar(
+        tabs: List<eu.kanade.presentation.util.Tab>,
+        selectedIndex: Int,
+        showSelectedLabel: Boolean,
+        badge: @Composable (eu.kanade.presentation.util.Tab) -> (@Composable () -> Unit)?,
+        onClick: (eu.kanade.presentation.util.Tab) -> Unit,
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                )
+                .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            // The selected tab's label shows only when it fits in full next to the other tabs' icons
+            val selectedTab = tabs.getOrNull(selectedIndex)
+            val hasBadge = selectedTab != null && badge(selectedTab) != null
+            val labelRoom = maxWidth - FloatingBarPadding * 2 - (FloatingTabItemSize + FloatingTabSpacing) * (tabs.size - 1) -
+                (FloatingSelectedPadding * 2 + FloatingTabIconSize) - if (hasBadge) 16.dp else 8.dp
+            val measurer = rememberTextMeasurer()
+            val labelStyle = MaterialTheme.typography.labelLarge
+            val density = LocalDensity.current
+            val showLabel = showSelectedLabel && selectedTab != null && with(density) {
+                measurer.measure(selectedTab.options.title, labelStyle, maxLines = 1).size.width.toDp() <= labelRoom
+            }
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 3.dp,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .selectableGroup()
+                        .padding(FloatingBarPadding),
+                    horizontalArrangement = Arrangement.spacedBy(FloatingTabSpacing),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    tabs.forEachIndexed { index, tab ->
+                        val selected = index == selectedIndex
+                        FloatingTabItem(
+                            tab = tab,
+                            selected = selected,
+                            showLabel = selected && showLabel,
+                            badge = badge(tab),
+                            labelStyle = labelStyle,
+                            onClick = { onClick(tab) },
+                            modifier = if (selected) Modifier.weight(1f, fill = false) else Modifier,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun FloatingTabItem(
+        tab: eu.kanade.presentation.util.Tab,
+        selected: Boolean,
+        showLabel: Boolean,
+        badge: (@Composable () -> Unit)?,
+        labelStyle: TextStyle,
+        onClick: () -> Unit,
+        modifier: Modifier = Modifier,
+    ) {
+        val colors = MaterialTheme.colorScheme
+        val background by animateColorAsState(
+            targetValue = if (selected) colors.secondaryContainer else Color.Transparent,
+            label = "tabBackground",
+        )
+        val content by animateColorAsState(
+            targetValue = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+            label = "tabContent",
+        )
+        // The indicator is clipped to its pill on its own layer, so a badge can reach past the item's edge
+        val interactionSource = remember { MutableInteractionSource() }
+        Box(
+            modifier = modifier
+                .height(FloatingTabItemSize)
+                .widthIn(min = FloatingTabItemSize)
+                .selectable(
+                    selected = selected,
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Tab,
+                    onClick = onClick,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .clip(CircleShape)
+                    .background(background)
+                    .indication(interactionSource, ripple()),
+            )
+            FloatingTabContent(tab, selected, showLabel, badge, content, labelStyle)
+        }
+    }
+
+    @Composable
+    private fun FloatingTabContent(
+        tab: eu.kanade.presentation.util.Tab,
+        selected: Boolean,
+        showLabel: Boolean,
+        badge: (@Composable () -> Unit)?,
+        content: Color,
+        labelStyle: TextStyle,
+    ) {
+        val padding by animateDpAsState(
+            if (selected) FloatingSelectedPadding else FloatingTabPadding,
+            label = "tabPadding",
+        )
+        Row(
+            modifier = Modifier.padding(horizontal = padding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BadgedBox(badge = { badge?.invoke() }) {
+                Icon(
+                    painter = tab.options.icon!!,
+                    contentDescription = tab.options.title,
+                    modifier = Modifier.size(FloatingTabIconSize),
+                    tint = content,
+                )
+            }
+            AnimatedVisibility(
+                visible = showLabel,
+                enter = expandHorizontally() + fadeIn(),
+                exit = shrinkHorizontally() + fadeOut(),
+            ) {
+                Text(
+                    text = tab.options.title,
+                    modifier = Modifier
+                        .padding(start = if (badge != null) 16.dp else 8.dp)
+                        .clearAndSetSemantics {},
+                    color = content,
+                    style = labelStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+    // KMK <--
 
     suspend fun search(query: String) {
         librarySearchEvent.send(query)
