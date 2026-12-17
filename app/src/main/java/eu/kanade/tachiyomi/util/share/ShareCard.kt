@@ -248,14 +248,17 @@ object ShareCard {
                 textSize = 30f
                 isFakeBoldText = true
             }
-            val iconSize = 34f
+            // Bare icon (icon-only, no pill) gets the pill's padding space as a slightly
+            // larger icon; inside the pill it stays 34px next to the name
+            val bareIcon = data.sourceStyle == ShareCardPreferences.SOURCE_ICON && showSourceIcon
+            val iconSize = if (bareIcon) 44f else 34f
             val iconGap = 10f
             val nameWidth = if (showSourceName) chipPaint.measureText(source) else 0f
             val contentWidth = (if (showSourceIcon) iconSize else 0f) +
                 (if (showSourceIcon && showSourceName) iconGap else 0f) + nameWidth
             // Icon-only shows the bare icon in the pill's slot (same 58 height, advanced past
             // below as usual) with no pill background around it; name/both keep the pill
-            val drawPill = !(data.sourceStyle == ShareCardPreferences.SOURCE_ICON && showSourceIcon)
+            val drawPill = !bareIcon
             val chipWidth = contentWidth + 44f
             if (drawPill) {
                 canvas.drawRoundRect(
