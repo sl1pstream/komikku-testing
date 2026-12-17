@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.tachiyomi.R
 import kotlinx.coroutines.launch
+import tachiyomi.domain.history.model.PeriodRecap
 import tachiyomi.domain.history.model.RecapPeriod
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
@@ -60,10 +60,6 @@ fun recapPeriodHeadline(period: RecapPeriod): String {
             period.year.toString(),
         )
     }
-}
-
-private fun formatHours(milliseconds: Long): String {
-    return String.format(Locale.getDefault(), "%.1f", milliseconds / 3_600_000.0)
 }
 
 /** Fades/slides content in when it first appears; used to stagger story rows. */
@@ -94,21 +90,6 @@ private fun PageTitle(text: String) {
         style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
         textAlign = TextAlign.Center,
     )
-}
-
-@Composable
-private fun BigStat(value: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-        )
-    }
 }
 
 @Composable
@@ -215,39 +196,12 @@ fun RecapNumbersPage(data: RecapStoryData, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        PageTitle(recapPeriodHeadline(recap.period))
-        Spacer(Modifier.height(40.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            val animatedChapters by androidx.compose.animation.core.animateIntAsState(
-                targetValue = recap.finishedChapters,
-                animationSpec = tween(durationMillis = 900),
-                label = "recapChapters",
-            )
-            val animatedHours by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = recap.totalMilliseconds / 3_600_000f,
-                animationSpec = tween(durationMillis = 900),
-                label = "recapHours",
-            )
-            BigStat(animatedChapters.toString(), stringResource(KMR.strings.recap_chapters))
-            BigStat(
-                String.format(Locale.getDefault(), "%.1f", animatedHours),
-                stringResource(KMR.strings.recap_hours_read),
-            )
-        }
-        Spacer(Modifier.height(32.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            BigStat(recap.distinctTitles.toString(), stringResource(KMR.strings.recap_titles))
-            BigStat(recap.activeDays.toString(), stringResource(KMR.strings.recap_active_days))
-        }
+        SummaryHeadline(recap.period)
+        Spacer(Modifier.height(28.dp))
+        SummaryStats(recap)
         val previous = data.previous
         if (previous != null && previous.finishedChapters > 0) {
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(24.dp))
             val percent = (
                 (recap.finishedChapters - previous.finishedChapters) * 100.0 /
                     previous.finishedChapters
@@ -266,7 +220,7 @@ fun RecapNumbersPage(data: RecapStoryData, modifier: Modifier = Modifier) {
             )
         }
         if (recap.rankedTitles.isNotEmpty()) {
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
             CoverStrip(
                 data = data,
                 mangaIds = recap.rankedTitles.take(5).map { it.mangaId },
@@ -468,18 +422,22 @@ fun RecapCompletedPage(data: RecapStoryData, modifier: Modifier = Modifier) {
  * Centering label under value gives both the full tile width to wrap in.
  */
 @Composable
-private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
+private fun StatTile(label: String, value: String, modifier: Modifier = Modifier, hero: Boolean = false) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-            .padding(horizontal = 12.dp, vertical = 16.dp),
+            .padding(horizontal = 12.dp, vertical = if (hero) 20.dp else 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            style = if (hero) {
+                MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+            } else {
+                MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+            },
             textAlign = TextAlign.Center,
             maxLines = 2,
         )
@@ -521,6 +479,101 @@ private fun StatHighlight(label: String, value: String, modifier: Modifier = Mod
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+/**
+ * Shared headline for the summary slides (second slide and final card):
+ * "RECAP" eyebrow over the period headline, at the same size on both, so
+ * they read as a matched pair bookending the story.
+ */
+@Composable
+private fun SummaryHeadline(period: RecapPeriod) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = stringResource(KMR.strings.recap).uppercase(),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = recapPeriodHeadline(period),
+            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * Shared 2x2 hero-tile grid for the summary slides: Chapters / Hours over
+ * Titles / Active days, with the same count-up on the second slide and the
+ * final card. Previously the second slide used this grid as bare BigStats
+ * while the final card showed a different 1x3 row.
+ */
+@Composable
+private fun SummaryStats(recap: PeriodRecap) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(durationMillis = 900))
+    }
+    val chapters = (recap.finishedChapters * progress.value).roundToInt()
+    val hours = String.format(
+        Locale.getDefault(),
+        "%.1f",
+        recap.totalMilliseconds / 3_600_000.0 * progress.value,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            StatTile(
+                label = stringResource(KMR.strings.recap_chapters),
+                value = chapters.toString(),
+                hero = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .fadeInOnAppear(delayMs = 0),
+            )
+            StatTile(
+                label = stringResource(KMR.strings.recap_hours_read),
+                value = hours,
+                hero = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .fadeInOnAppear(delayMs = 110),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            StatTile(
+                label = stringResource(KMR.strings.recap_titles),
+                value = recap.distinctTitles.toString(),
+                hero = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .fadeInOnAppear(delayMs = 220),
+            )
+            StatTile(
+                label = stringResource(KMR.strings.recap_active_days),
+                value = recap.activeDays.toString(),
+                hero = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .fadeInOnAppear(delayMs = 330),
+            )
+        }
     }
 }
 
@@ -703,37 +756,20 @@ fun RecapCardPage(data: RecapStoryData, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = stringResource(KMR.strings.recap).uppercase(),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = recapPeriodHeadline(recap.period),
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(36.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            BigStat(recap.finishedChapters.toString(), stringResource(KMR.strings.recap_chapters))
-            BigStat(formatHours(recap.totalMilliseconds), stringResource(KMR.strings.recap_hours_read))
-            BigStat(recap.distinctTitles.toString(), stringResource(KMR.strings.recap_titles))
-        }
+        SummaryHeadline(recap.period)
+        Spacer(Modifier.height(28.dp))
+        SummaryStats(recap)
         if (recap.rankedTitles.isNotEmpty()) {
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(20.dp))
             CoverStrip(
                 data = data,
-                mangaIds = recap.rankedTitles.take(3).map { it.mangaId },
-                coverWidth = 64.dp,
+                mangaIds = recap.rankedTitles.take(5).map { it.mangaId },
+                coverWidth = 58.dp,
             )
         }
         recap.rankedTitles.firstOrNull()?.let { top ->
             data.mangaById[top.mangaId]?.let { manga ->
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(16.dp))
                 Text(
                     text = stringResource(KMR.strings.recap_most_read).uppercase(),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
@@ -743,8 +779,22 @@ fun RecapCardPage(data: RecapStoryData, modifier: Modifier = Modifier) {
                 MangaTitle(manga)
             }
         }
+        // Same Night owl highlight as the bottom of Your habits, repeated as
+        // the closing trait on the final card (works for monthly too: the
+        // share is calculated per period).
+        Spacer(Modifier.height(16.dp))
+        StatHighlight(
+            label = stringResource(KMR.strings.recap_night_owl),
+            value = stringResource(
+                KMR.strings.recap_night_owl_subtitle,
+                (recap.nightOwlShare * 100).roundToInt(),
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .fadeInOnAppear(delayMs = 220),
+        )
         if (data.hasBackfillData) {
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
             Text(
                 text = stringResource(KMR.strings.recap_estimated_note),
                 style = MaterialTheme.typography.bodySmall,
