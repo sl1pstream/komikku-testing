@@ -15,15 +15,19 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,6 +65,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -75,6 +80,10 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabNavigator
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
@@ -142,6 +151,9 @@ object HomeScreen : Screen() {
         val floatingNavBar by remember {
             Injekt.get<UiPreferences>().floatingNavBar.asState(scope)
         }
+        val floatingNavBarGlass by remember {
+            Injekt.get<UiPreferences>().floatingNavBarGlass.asState(scope)
+        }
         // KMK <--
         // SY <--
 
@@ -154,6 +166,8 @@ object HomeScreen : Screen() {
                 // KMK -->
                 val tabletUi = isTabletUi()
                 val useFloatingBar = floatingNavBar && !tabletUi
+                val useGlassBar = useFloatingBar && floatingNavBarGlass
+                val hazeState = remember { HazeState() }
                 val shownTabs = TABS.fastFilter { it.isEnabled() }
                 val bottomNavVisible by produceState(initialValue = true) {
                     showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
@@ -201,10 +215,29 @@ object HomeScreen : Screen() {
                     contentWindowInsets = WindowInsets(0),
                 ) { contentPadding ->
                     // KMK -->
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(if (useGlassBar) Modifier.hazeSource(hazeState) else Modifier),
+                    ) {
+                        val layoutDirection = LocalLayoutDirection.current
                         Box(
                             modifier = Modifier
-                                .padding(contentPadding)
+                                .padding(
+                                    if (useGlassBar) {
+                                        // Glass blurs what's behind it, so the tabs extend full-bleed to
+                                        // the bottom edge and keep clear of the bar through
+                                        // LocalFloatingBarInsets in their own Scaffolds instead
+                                        PaddingValues(
+                                            top = contentPadding.calculateTopPadding(),
+                                            bottom = 0.dp,
+                                            start = contentPadding.calculateStartPadding(layoutDirection),
+                                            end = contentPadding.calculateEndPadding(layoutDirection),
+                                        )
+                                    } else {
+                                        contentPadding
+                                    },
+                                )
                                 .consumeWindowInsets(contentPadding),
                         ) {
                             // The tabs draw under the bar; their Scaffolds keep content clear of it
@@ -239,6 +272,8 @@ object HomeScreen : Screen() {
                                     selectedIndex = shownTabs.indexOfFirst { it::class == tabNavigator.current::class }
                                         .coerceAtLeast(0),
                                     showSelectedLabel = alwaysShowLabel,
+                                    glass = useGlassBar,
+                                    hazeState = hazeState,
                                     badge = { tabBadge(it) },
                                     onClick = { tab ->
                                         if (tab::class != tabNavigator.current::class) {
@@ -439,6 +474,8 @@ object HomeScreen : Screen() {
         tabs: List<eu.kanade.presentation.util.Tab>,
         selectedIndex: Int,
         showSelectedLabel: Boolean,
+        glass: Boolean = false,
+        hazeState: HazeState? = null,
         badge: @Composable (eu.kanade.presentation.util.Tab) -> (@Composable () -> Unit)?,
         onClick: (eu.kanade.presentation.util.Tab) -> Unit,
     ) {
@@ -463,9 +500,26 @@ object HomeScreen : Screen() {
                 measurer.measure(selectedTab.options.title, labelStyle, maxLines = 1).size.width.toDp() <= labelRoom
             }
             Surface(
+                modifier = if (glass && hazeState != null) {
+                    // Frosted glass: blur whatever is behind the pill (the tabs, captured via
+                    // hazeSource), with a translucent surface tint over it; below the blur API
+                    // level the tint alone remains, still translucent over the content
+                    Modifier
+                        .hazeEffect(
+                            state = hazeState,
+                            style = HazeStyle(
+                                backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                                tint = null,
+                                blurRadius = 16.dp,
+                            ),
+                        )
+                        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f), CircleShape)
+                } else {
+                    Modifier
+                },
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = 3.dp,
+                color = if (glass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = if (glass) 0.dp else 3.dp,
             ) {
                 Row(
                     modifier = Modifier
@@ -482,6 +536,7 @@ object HomeScreen : Screen() {
                             showLabel = selected && showLabel,
                             badge = badge(tab),
                             labelStyle = labelStyle,
+                            glass = glass,
                             onClick = { onClick(tab) },
                             modifier = if (selected) Modifier.weight(1f, fill = false) else Modifier,
                         )
@@ -498,12 +553,18 @@ object HomeScreen : Screen() {
         showLabel: Boolean,
         badge: (@Composable () -> Unit)?,
         labelStyle: TextStyle,
+        glass: Boolean = false,
         onClick: () -> Unit,
         modifier: Modifier = Modifier,
     ) {
         val colors = MaterialTheme.colorScheme
         val background by animateColorAsState(
-            targetValue = if (selected) colors.secondaryContainer else Color.Transparent,
+            targetValue = if (selected) {
+                // More opaque over glass so the selected label stays legible over the blur
+                if (glass) colors.secondaryContainer.copy(alpha = 0.85f) else colors.secondaryContainer
+            } else {
+                Color.Transparent
+            },
             label = "tabBackground",
         )
         val content by animateColorAsState(
