@@ -510,6 +510,10 @@ object HomeScreen : Screen() {
                     // hazeSource), with a translucent surface tint over it; below the blur API
                     // level the tint alone remains, still translucent over the content
                     Modifier
+                        // Clip first: hazeEffect draws in the Surface's rectangular bounds, outside
+                        // the shape clipping Surface applies to itself, so without this the blur
+                        // spills past the pill's rounded corners
+                        .clip(CircleShape)
                         .hazeEffect(
                             state = hazeState,
                             style = HazeStyle(
