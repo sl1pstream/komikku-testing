@@ -54,6 +54,7 @@ import kotlin.math.roundToInt
 object ShareCard {
     private const val WIDTH = 1080
     private const val HEIGHT = 1350
+    private const val RENDER_SCALE = 2f
 
     data class Data(
         val title: String,
@@ -87,8 +88,17 @@ object ShareCard {
         ).image?.asDrawable(context.resources)?.getBitmapOrNull()
 
         withContext(Dispatchers.Default) {
-            val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
-            drawCard(Canvas(bitmap), context, data, coverBitmap)
+            // Supersample at 2x in the same logical coordinates (layout unchanged): small
+            // elements like the source icon get real pixels instead of ~44px of data that
+            // pixelates when the saved image is zoomed
+            val bitmap = Bitmap.createBitmap(
+                (WIDTH * RENDER_SCALE).toInt(),
+                (HEIGHT * RENDER_SCALE).toInt(),
+                Bitmap.Config.ARGB_8888,
+            )
+            val canvas = Canvas(bitmap)
+            canvas.scale(RENDER_SCALE, RENDER_SCALE)
+            drawCard(canvas, context, data, coverBitmap)
             bitmap
         }
     }
