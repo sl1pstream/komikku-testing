@@ -212,14 +212,19 @@ object ShareCard {
             val nameWidth = if (showSourceName) chipPaint.measureText(source) else 0f
             val contentWidth = (if (showSourceIcon) iconSize else 0f) +
                 (if (showSourceIcon && showSourceName) iconGap else 0f) + nameWidth
+            // Icon-only shows the bare icon in the pill's slot (same 58 height, advanced past
+            // below as usual) with no pill background around it; name/both keep the pill
+            val drawPill = !(data.sourceStyle == ShareCardPreferences.SOURCE_ICON && showSourceIcon)
             val chipWidth = contentWidth + 44f
-            canvas.drawRoundRect(
-                RectF(textX, y, textX + chipWidth, y + 58f),
-                29f,
-                29f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(accent, 35) },
-            )
-            var chipX = textX + 22f
+            if (drawPill) {
+                canvas.drawRoundRect(
+                    RectF(textX, y, textX + chipWidth, y + 58f),
+                    29f,
+                    29f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(accent, 35) },
+                )
+            }
+            var chipX = if (drawPill) textX + 22f else textX
             if (showSourceIcon && sourceIcon != null) {
                 // Icon first, aspect-fitted into its slot inside the pill
                 val scale = minOf(iconSize / sourceIcon.width, iconSize / sourceIcon.height)
