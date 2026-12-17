@@ -28,6 +28,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap // KMK --> // KMK <--
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,6 +66,7 @@ import eu.kanade.presentation.theme.getCardSurfaceColors // KMK --> // KMK <--
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
+import eu.kanade.tachiyomi.extension.ExtensionManager // KMK --> // KMK <--
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.isLocalOrStub
@@ -102,10 +104,12 @@ import exh.ui.smartsearch.SmartSearchScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers // KMK --> // KMK <--
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext // KMK --> // KMK <--
 import logcat.LogPriority
 import mihon.feature.migration.config.MigrationConfigScreen
 import mihon.feature.migration.dialog.MigrateMangaDialog
@@ -790,6 +794,9 @@ class MangaScreen(
             SManga.ONGOING.toLong() -> MR.strings.ongoing
             else -> MR.strings.unknown
         }
+        val sourceIcon = withContext(Dispatchers.IO) {
+            Injekt.get<ExtensionManager>().getAppIconForSource(state.source.id)?.toBitmap()
+        }
         return ShareCard.generate(
             context,
             ShareCard.Data(
@@ -807,6 +814,8 @@ class MangaScreen(
                 showAuthors = shareCardPreferences.showAuthors().get(),
                 showStatus = shareCardPreferences.showStatus().get(),
                 showSource = shareCardPreferences.showSource().get(),
+                sourceStyle = shareCardPreferences.sourceStyle().get(),
+                sourceIcon = sourceIcon,
                 showFooter = shareCardPreferences.showFooter().get(),
                 accentColor = accentColor,
                 backgroundColor = backgroundColor,

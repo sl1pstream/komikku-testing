@@ -218,6 +218,7 @@ object SettingsAppearanceScreen : SearchableSettings {
     @Composable
     private fun getShareCardGroup(): Preference.PreferenceGroup {
         val shareCardPreferences = remember { Injekt.get<ShareCardPreferences>() }
+        val showSource by shareCardPreferences.showSource().collectAsState()
         return Preference.PreferenceGroup(
             title = stringResource(KMR.strings.pref_category_share_card),
             preferenceItems = persistentListOf(
@@ -267,6 +268,18 @@ object SettingsAppearanceScreen : SearchableSettings {
                     preference = shareCardPreferences.showSource(),
                     title = stringResource(KMR.strings.pref_share_card_source),
                     subtitle = stringResource(KMR.strings.pref_share_card_source_summary),
+                ),
+                // Kept in the list with enabled tied to the Source toggle above: the settings
+                // renderer animates items in/out on enabled instead of appearing rigidly
+                Preference.PreferenceItem.ListPreference(
+                    preference = shareCardPreferences.sourceStyle(),
+                    entries = mapOf(
+                        ShareCardPreferences.SOURCE_NAME to stringResource(KMR.strings.pref_share_card_source_name),
+                        ShareCardPreferences.SOURCE_ICON to stringResource(KMR.strings.pref_share_card_source_icon),
+                        ShareCardPreferences.SOURCE_BOTH to stringResource(KMR.strings.pref_share_card_source_both),
+                    ).toImmutableMap(),
+                    title = stringResource(KMR.strings.pref_share_card_source_style),
+                    enabled = showSource,
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = shareCardPreferences.showFooter(),
