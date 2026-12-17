@@ -13,6 +13,8 @@ import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -41,6 +43,7 @@ import tachiyomi.i18n.kmk.KMR
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 // KMK -->
 /**
@@ -67,7 +70,7 @@ object ShareCard {
         val showStatus: Boolean,
         val showSource: Boolean,
         val sourceStyle: Int,
-        val sourceIcon: Bitmap?,
+        val sourceIcon: Drawable?,
         val showFooter: Boolean,
         val accentColor: Int,
         val backgroundColor: Int,
@@ -270,21 +273,29 @@ object ShareCard {
             }
             var chipX = if (drawPill) textX + 22f else textX
             if (showSourceIcon && sourceIcon != null) {
-                // Icon first, aspect-fitted into its slot inside the pill
-                val scale = minOf(iconSize / sourceIcon.width, iconSize / sourceIcon.height)
-                val iconWidth = sourceIcon.width * scale
-                val iconHeight = sourceIcon.height * scale
-                canvas.drawBitmap(
-                    sourceIcon,
-                    null,
-                    RectF(
-                        chipX + (iconSize - iconWidth) / 2f,
-                        y + (58f - iconHeight) / 2f,
-                        chipX + (iconSize + iconWidth) / 2f,
-                        y + (58f + iconHeight) / 2f,
-                    ),
-                    Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
+                // Icon first, aspect-fitted into its slot. Draw the drawable itself at canvas
+                // resolution (vectors/adaptive icons render directly; bitmap icons filter
+                // downscale) instead of a bitmap pre-rasterized at intrinsic size and upscaled
+                if (sourceIcon is BitmapDrawable) sourceIcon.isFilterBitmap = true
+                val intrinsicWidth = sourceIcon.intrinsicWidth
+                val intrinsicHeight = sourceIcon.intrinsicHeight
+                val hasIntrinsicSize = intrinsicWidth > 0 && intrinsicHeight > 0
+                val scale = if (hasIntrinsicSize) {
+                    minOf(iconSize / intrinsicWidth, iconSize / intrinsicHeight)
+                } else {
+                    1f
+                }
+                val iconWidth = if (hasIntrinsicSize) intrinsicWidth * scale else iconSize
+                val iconHeight = if (hasIntrinsicSize) intrinsicHeight * scale else iconSize
+                val iconLeft = chipX + (iconSize - iconWidth) / 2f
+                val iconTop = y + (58f - iconHeight) / 2f
+                sourceIcon.setBounds(
+                    iconLeft.roundToInt(),
+                    iconTop.roundToInt(),
+                    (iconLeft + iconWidth).roundToInt(),
+                    (iconTop + iconHeight).roundToInt(),
                 )
+                sourceIcon.draw(canvas)
                 chipX += iconSize
                 if (showSourceName) chipX += iconGap
             }

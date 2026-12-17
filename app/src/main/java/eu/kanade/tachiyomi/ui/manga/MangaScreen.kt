@@ -28,7 +28,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap // KMK --> // KMK <--
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -795,7 +794,7 @@ class MangaScreen(
             else -> MR.strings.unknown
         }
         val sourceIcon = withContext(Dispatchers.IO) {
-            Injekt.get<ExtensionManager>().getAppIconForSource(state.source.id)?.toBitmap()
+            Injekt.get<ExtensionManager>().getAppIconForSource(state.source.id)
         }
         return ShareCard.generate(
             context,
