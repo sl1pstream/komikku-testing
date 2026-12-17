@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.view.PixelCopy
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,7 +13,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +53,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -69,6 +72,7 @@ import eu.kanade.tachiyomi.data.saver.Location
 import eu.kanade.tachiyomi.util.system.getBitmapOrNull
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
@@ -82,6 +86,7 @@ import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
 import java.util.Locale
 import kotlin.coroutines.resume
+import kotlin.math.abs
 import android.graphics.Color as AndroidColor
 
 private fun pageDurationMs(page: RecapStoryPage): Long = when (page) {
@@ -205,6 +210,9 @@ fun RecapStoryContent(
     var paused by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var containerWidth by remember { mutableIntStateOf(1) }
+    // Vertical pull offset while swipe-down-to-dismiss is in progress.
+    var swipeOffsetY by remember { mutableFloatStateOf(0f) }
+    var swipeSpringJob by remember { mutableStateOf<Job?>(null) }
     val page = pages[pageIndex.coerceIn(0, pages.lastIndex)]
     val pausedState by rememberUpdatedState(paused)
 
@@ -368,22 +376,60 @@ fun RecapStoryContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer { translationY = swipeOffsetY }
                     .onSizeChanged { containerWidth = it.width }
                     .pointerInput(pages) {
-                        detectTapGestures(
-                            onPress = {
-                                paused = true
-                                tryAwaitRelease()
-                                paused = false
-                            },
-                            onTap = { offset ->
-                                if (offset.x < containerWidth / 3f) {
-                                    previous()
-                                } else {
-                                    next()
+                        val dismissThresholdPx = 120.dp.toPx()
+                        // One gesture handler for taps, press-to-pause, and
+                        // swipe-down-to-dismiss, so they cannot compete:
+                        // a release without a downward drag is a tap
+                        // (left third = previous, elsewhere = next, as before,
+                        // with auto-advance paused while pressed), while a
+                        // downward drag past the threshold closes the recap.
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            swipeSpringJob?.cancel()
+                            paused = true
+                            val downX = down.position.x
+                            val downY = down.position.y
+                            var dragY = 0f
+                            var isDraggingDown = false
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                    ?: event.changes.firstOrNull()
+                                    ?: break
+                                if (!change.pressed) {
+                                    change.consume()
+                                    break
                                 }
-                            },
-                        )
+                                val dy = change.position.y - downY
+                                val dx = change.position.x - downX
+                                if (!isDraggingDown && dy > viewConfiguration.touchSlop && dy > abs(dx)) {
+                                    isDraggingDown = true
+                                }
+                                if (isDraggingDown) {
+                                    dragY = dy.coerceAtLeast(0f)
+                                    swipeOffsetY = dragY
+                                    change.consume()
+                                }
+                            }
+                            paused = false
+                            if (isDraggingDown && dragY > dismissThresholdPx) {
+                                onClose()
+                            } else if (isDraggingDown) {
+                                val from = dragY
+                                swipeSpringJob = scope.launch {
+                                    Animatable(from).animateTo(0f, tween(durationMillis = 200)) {
+                                        swipeOffsetY = value
+                                    }
+                                }
+                            } else if (downX < containerWidth / 3f) {
+                                previous()
+                            } else {
+                                next()
+                            }
+                        }
                     },
             ) {
                 AnimatedContent(
