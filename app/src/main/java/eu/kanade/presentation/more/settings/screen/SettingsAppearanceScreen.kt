@@ -392,6 +392,9 @@ object SettingsAppearanceScreen : SearchableSettings {
 
     @Composable
     fun getNavbarGroup(uiPreferences: UiPreferences): Preference.PreferenceGroup {
+        // KMK -->
+        val floatingNavBar by uiPreferences.floatingNavBar.collectAsState()
+        // KMK <--
         return Preference.PreferenceGroup(
             stringResource(SYMR.strings.pref_category_navbar),
             preferenceItems = persistentListOf(
@@ -413,7 +416,18 @@ object SettingsAppearanceScreen : SearchableSettings {
                     title = stringResource(KMR.strings.pref_floating_nav_bar),
                 ),
                 // KMK <--
-            ),
+            ).builder().apply {
+                // KMK -->
+                if (floatingNavBar) {
+                    add(
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = uiPreferences.floatingNavBarGlass,
+                            title = stringResource(KMR.strings.pref_floating_nav_bar_glass),
+                        ),
+                    )
+                }
+                // KMK <--
+            }.build(),
         )
     }
     // SY <--
