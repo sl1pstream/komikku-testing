@@ -274,5 +274,9 @@
     <string name="pref_share_card_footer_summary">Show "Shared with Komikku" at the bottom of the card. When off, the space is used for more description lines.</string>
     <string name="pref_share_card_source">Source</string>
     <string name="pref_share_card_source_summary">Show the source badge at the top of the card</string>
+    <string name="pref_share_card_source_style">Source display</string>
+    <string name="pref_share_card_source_name">Name</string>
+    <string name="pref_share_card_source_icon">Icon</string>
+    <string name="pref_share_card_source_both">Icon and name</string>
     <!-- KMK <- -->
 </resources>
