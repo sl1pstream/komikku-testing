@@ -330,6 +330,8 @@ object SettingsAppearanceScreen : SearchableSettings {
     fun getNavbarGroup(uiPreferences: UiPreferences): Preference.PreferenceGroup {
         // KMK -->
         val floatingNavBar by uiPreferences.floatingNavBar.collectAsState()
+        val floatingNavBarGlass by uiPreferences.floatingNavBarGlass.collectAsState()
+        val floatingNavBarGlassBlur by uiPreferences.floatingNavBarGlassBlur.collectAsState()
         // KMK <--
         return Preference.PreferenceGroup(
             stringResource(SYMR.strings.pref_category_navbar),
@@ -347,23 +349,28 @@ object SettingsAppearanceScreen : SearchableSettings {
                     title = stringResource(SYMR.strings.pref_show_bottom_bar_labels),
                 ),
                 // KMK -->
+                // Kept in the list with enabled tied to the parent toggles: the settings
+                // renderer animates items in/out on enabled, so these expand and collapse
+                // smoothly instead of appearing rigidly when their parent is toggled
                 Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.floatingNavBar,
                     title = stringResource(KMR.strings.pref_floating_nav_bar),
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.floatingNavBarGlass,
+                    title = stringResource(KMR.strings.pref_floating_nav_bar_glass),
+                    enabled = floatingNavBar,
+                ),
+                Preference.PreferenceItem.SliderPreference(
+                    value = floatingNavBarGlassBlur,
+                    valueRange = 0..32,
+                    title = stringResource(KMR.strings.pref_floating_nav_bar_glass_blur),
+                    valueString = "${floatingNavBarGlassBlur}dp",
+                    enabled = floatingNavBar && floatingNavBarGlass,
+                    onValueChanged = { uiPreferences.floatingNavBarGlassBlur.set(it) },
+                ),
                 // KMK <--
-            ).builder().apply {
-                // KMK -->
-                if (floatingNavBar) {
-                    add(
-                        Preference.PreferenceItem.SwitchPreference(
-                            preference = uiPreferences.floatingNavBarGlass,
-                            title = stringResource(KMR.strings.pref_floating_nav_bar_glass),
-                        ),
-                    )
-                }
-                // KMK <--
-            }.build(),
+            ),
         )
     }
     // SY <--

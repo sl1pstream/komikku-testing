@@ -73,6 +73,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastForEach
@@ -154,6 +155,9 @@ object HomeScreen : Screen() {
         val floatingNavBarGlass by remember {
             Injekt.get<UiPreferences>().floatingNavBarGlass.asState(scope)
         }
+        val floatingNavBarGlassBlur by remember {
+            Injekt.get<UiPreferences>().floatingNavBarGlassBlur.asState(scope)
+        }
         // KMK <--
         // SY <--
 
@@ -215,11 +219,7 @@ object HomeScreen : Screen() {
                     contentWindowInsets = WindowInsets(0),
                 ) { contentPadding ->
                     // KMK -->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(if (useGlassBar) Modifier.hazeSource(hazeState) else Modifier),
-                    ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
                         val layoutDirection = LocalLayoutDirection.current
                         Box(
                             modifier = Modifier
@@ -238,7 +238,10 @@ object HomeScreen : Screen() {
                                         contentPadding
                                     },
                                 )
-                                .consumeWindowInsets(contentPadding),
+                                .consumeWindowInsets(contentPadding)
+                                // The source is the tabs layer itself, drawn before the bar overlay:
+                                // Haze samples what this layer drew behind the pill
+                                .then(if (useGlassBar) Modifier.hazeSource(hazeState) else Modifier),
                         ) {
                             // The tabs draw under the bar; their Scaffolds keep content clear of it
                             // through LocalFloatingBarInsets
@@ -274,6 +277,7 @@ object HomeScreen : Screen() {
                                     showSelectedLabel = alwaysShowLabel,
                                     glass = useGlassBar,
                                     hazeState = hazeState,
+                                    glassBlur = floatingNavBarGlassBlur.dp,
                                     badge = { tabBadge(it) },
                                     onClick = { tab ->
                                         if (tab::class != tabNavigator.current::class) {
@@ -476,6 +480,7 @@ object HomeScreen : Screen() {
         showSelectedLabel: Boolean,
         glass: Boolean = false,
         hazeState: HazeState? = null,
+        glassBlur: Dp = 24.dp,
         badge: @Composable (eu.kanade.presentation.util.Tab) -> (@Composable () -> Unit)?,
         onClick: (eu.kanade.presentation.util.Tab) -> Unit,
     ) {
@@ -510,7 +515,7 @@ object HomeScreen : Screen() {
                             style = HazeStyle(
                                 backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
                                 tint = null,
-                                blurRadius = 16.dp,
+                                blurRadius = glassBlur,
                             ),
                         )
                         .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f), CircleShape)
