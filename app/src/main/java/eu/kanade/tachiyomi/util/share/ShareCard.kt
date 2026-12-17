@@ -23,6 +23,7 @@ import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import eu.kanade.domain.share.service.ShareCardPreferences
 import eu.kanade.tachiyomi.data.saver.Image
 import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.saver.Location
@@ -61,6 +62,8 @@ object ShareCard {
         val showAuthors: Boolean,
         val showStatus: Boolean,
         val showSource: Boolean,
+        val sourceStyle: Int,
+        val sourceIcon: Bitmap?,
         val showFooter: Boolean,
         val accentColor: Int,
         val backgroundColor: Int,
@@ -192,20 +195,53 @@ object ShareCard {
         var y = 196f
 
         val source = data.source?.takeIf { it.isNotBlank() }
-        if (data.showSource && source != null) {
+        // Icon is drawn whenever the style asks for it and an icon exists; the name shows unless
+        // the style is icon-only (falling back to the name when there is no icon to show)
+        val sourceIcon = data.sourceIcon?.takeIf { data.sourceStyle != ShareCardPreferences.SOURCE_NAME }
+        val showSourceIcon = sourceIcon != null
+        val showSourceName = source != null &&
+            (data.sourceStyle != ShareCardPreferences.SOURCE_ICON || !showSourceIcon)
+        if (data.showSource && (showSourceIcon || showSourceName)) {
             val chipPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = withAlpha(accent, 255)
                 textSize = 30f
                 isFakeBoldText = true
             }
-            val chipWidth = chipPaint.measureText(source) + 44f
+            val iconSize = 34f
+            val iconGap = 10f
+            val nameWidth = if (showSourceName) chipPaint.measureText(source) else 0f
+            val contentWidth = (if (showSourceIcon) iconSize else 0f) +
+                (if (showSourceIcon && showSourceName) iconGap else 0f) + nameWidth
+            val chipWidth = contentWidth + 44f
             canvas.drawRoundRect(
                 RectF(textX, y, textX + chipWidth, y + 58f),
                 29f,
                 29f,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(accent, 35) },
             )
-            canvas.drawText(source, textX + 22f, y + 39f, chipPaint)
+            var chipX = textX + 22f
+            if (showSourceIcon && sourceIcon != null) {
+                // Icon first, aspect-fitted into its slot inside the pill
+                val scale = minOf(iconSize / sourceIcon.width, iconSize / sourceIcon.height)
+                val iconWidth = sourceIcon.width * scale
+                val iconHeight = sourceIcon.height * scale
+                canvas.drawBitmap(
+                    sourceIcon,
+                    null,
+                    RectF(
+                        chipX + (iconSize - iconWidth) / 2f,
+                        y + (58f - iconHeight) / 2f,
+                        chipX + (iconSize + iconWidth) / 2f,
+                        y + (58f + iconHeight) / 2f,
+                    ),
+                    Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
+                )
+                chipX += iconSize
+                if (showSourceName) chipX += iconGap
+            }
+            if (showSourceName && source != null) {
+                canvas.drawText(source, chipX, y + 39f, chipPaint)
+            }
             y += 74f
         }
 
