@@ -83,6 +83,8 @@ class UiPreferences(
 
     // KMK -->
     val floatingNavBar: Preference<Boolean> = preferenceStore.getBoolean("pref_floating_nav_bar", true)
+
+    val floatingNavBarGlass: Preference<Boolean> = preferenceStore.getBoolean("pref_floating_nav_bar_glass", false)
     // KMK <--
 
     val showNavUpdates: Preference<Boolean> = preferenceStore.getBoolean("pref_show_updates_button", true)
