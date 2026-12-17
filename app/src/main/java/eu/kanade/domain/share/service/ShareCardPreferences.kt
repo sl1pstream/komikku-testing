@@ -13,6 +13,10 @@ class ShareCardPreferences(
         const val BG_GRAY = 0
         const val BG_AMOLED = 1
         const val BG_FOLLOW_THEME = 2
+
+        const val SOURCE_NAME = 0
+        const val SOURCE_ICON = 1
+        const val SOURCE_BOTH = 2
     }
 
     fun cardColorSource() = preferenceStore.getInt("pref_share_card_color_source", COLOR_APP)
@@ -28,6 +32,8 @@ class ShareCardPreferences(
     fun showStatus() = preferenceStore.getBoolean("pref_share_card_show_status", true)
 
     fun showSource() = preferenceStore.getBoolean("pref_share_card_show_source", true)
+
+    fun sourceStyle() = preferenceStore.getInt("pref_share_card_source_style", SOURCE_NAME)
 
     fun showFooter() = preferenceStore.getBoolean("pref_share_card_show_footer", true)
 }
