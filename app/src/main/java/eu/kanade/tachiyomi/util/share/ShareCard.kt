@@ -14,6 +14,9 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -33,6 +36,7 @@ import eu.kanade.tachiyomi.util.system.getBitmapOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import java.io.File
 import kotlin.math.abs
@@ -112,10 +116,47 @@ object ShareCard {
         ImageSaver(context).save(
             Image.Cover(
                 bitmap = bitmap,
-                name = "share_card_$name",
+                name = uniqueDownloadName(context, "share_card_$name"),
                 location = Location.Pictures.create(),
             ),
         )
+    }
+
+    /**
+     * ImageSaver deliberately reuses an existing entry of the same name (right for covers,
+     * wrong for downloads): a repeated download overwrote the previous card. Number the
+     * name until it is unused so every download creates a new image instead.
+     */
+    private fun uniqueDownloadName(context: Context, baseName: String): String {
+        var candidate = baseName
+        var counter = 1
+        while (downloadExists(context, candidate)) {
+            candidate = "${baseName}_$counter"
+            counter++
+        }
+        return candidate
+    }
+
+    private fun downloadExists(context: Context, candidate: String): Boolean {
+        // Image.Cover always compresses JPEG, so saved cards carry the .jpg extension
+        val filename = "$candidate.jpg"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val relativePath = listOf(
+                Environment.DIRECTORY_PICTURES,
+                context.stringResource(MR.strings.app_name),
+                "",
+            ).joinToString(File.separator).removeSuffix(File.separator) + File.separator
+            context.contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.DISPLAY_NAME}=?",
+                arrayOf(relativePath, filename),
+                null,
+            ).use { cursor ->
+                return cursor != null && cursor.moveToFirst()
+            }
+        }
+        return File(Location.Pictures.create().directory(context), filename).exists()
     }
 
     private fun writeToCache(context: Context, bitmap: Bitmap, name: String): Uri {
