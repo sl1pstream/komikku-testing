@@ -109,8 +109,12 @@ class MangaRestorer(
             // KMK -->
             // Applying the synced library state fires the favorite trigger, which stamps this device's time on it.
             // Keep the synced time, so the next sync doesn't take this copy as the latest library change.
+            // For favorites missing a timestamp (e.g. inserted by backup restore, so the toggle trigger never
+            // fired), stamp a sentinel so they are eligible for sync upload without winning merge conflicts.
             if (isSync) {
-                manga.favoriteModifiedAt?.let { mangasQueries.setFavoriteModifiedAt(it, restoredManga.id) }
+                val favoriteModifiedAt = manga.favoriteModifiedAt
+                    ?: restoredManga.favorite.takeIf { it }?.let { 1L }
+                favoriteModifiedAt?.let { mangasQueries.setFavoriteModifiedAt(it, restoredManga.id) }
             }
             // KMK <--
 

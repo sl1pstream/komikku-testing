@@ -113,7 +113,11 @@ FROM mangas;
 getMangasWithFavoriteTimestamp:
 SELECT *
 FROM mangas
-WHERE favorite_modified_at IS NOT NULL;
+-- KMK -->
+-- Also include favorited rows with no timestamp (e.g. restored from backup, so the
+-- favorite-toggle trigger never fired). Without this, those entries never get synced.
+WHERE favorite_modified_at IS NOT NULL OR favorite = 1;
+-- KMK <--
 
 getSourceIdWithFavoriteCount:
 SELECT
