@@ -357,3 +357,11 @@ androidComponents {
         it.packaging.resources.excludes.add("META-INF/*.version")
     }
 }
+
+// KMK -->
+aboutLibraries {
+    collect {
+        includeTestVariants = true
+    }
+}
+// KMK <--
