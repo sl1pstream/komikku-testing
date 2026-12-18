@@ -68,7 +68,7 @@ class PreferenceRestorer(
         val prefs = preferenceStore.getAll()
         toRestore
             // KMK -->
-            .filterNot { Preference.isAppState(it.key) }
+            .filterNot { Preference.isAppState(it.key) && !isSyncAllowedAppState(it.key) }
             // Houri uses Comick tracker ID 63, while Komikku stores
             // the same private preferences under ID 12.
             .map { it.withComickTrackerId(from = 63, to = 12) }
@@ -188,4 +188,14 @@ class PreferenceRestorer(
         val valueToSet = EXHMigrations.migrateSourceIds(value)
         preferenceStore.getStringSet(key).set(valueToSet)
     }
+
+    // KMK -->
+    private fun isSyncAllowedAppState(key: String): Boolean {
+        return key in syncAllowedAppStateKeys
+    }
+
+    private val syncAllowedAppStateKeys = setOf(
+        Preference.appStateKey("trusted_extensions"),
+    )
+    // KMK <--
 }

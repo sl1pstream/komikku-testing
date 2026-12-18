@@ -3,7 +3,10 @@ package eu.kanade.tachiyomi.data.sync.service
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
+import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
+import eu.kanade.tachiyomi.data.backup.models.BackupFeed
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.mockk.every
@@ -91,4 +94,95 @@ class SyncServiceMergeTest {
 
         mergedManga(local, remote).favorite shouldBe false
     }
+
+    // KMK -->
+    @Test
+    fun `merge keeps extension stores from both devices`() {
+        val localStore = BackupExtensionStore(
+            indexUrl = "https://example.com/local/repo.json",
+            name = "Local",
+            badgeLabel = "L",
+            signingKey = "local-key",
+            contactWebsite = "https://example.com",
+            contactDiscord = null,
+            isLegacy = false,
+            extensionListUrl = null,
+        )
+        val remoteStore = BackupExtensionStore(
+            indexUrl = "https://example.com/remote/repo.json",
+            name = "Remote",
+            badgeLabel = "R",
+            signingKey = "remote-key",
+            contactWebsite = "https://example.com",
+            contactDiscord = null,
+            isLegacy = false,
+            extensionListUrl = null,
+        )
+
+        val merged = service.merge(
+            local = Backup(backupManga = emptyList(), backupExtensionStores = listOf(localStore)),
+            remote = Backup(backupManga = emptyList(), backupExtensionStores = listOf(remoteStore)),
+        )
+
+        merged.backup!!.backupExtensionStores.map { it.indexUrl } shouldContainExactly listOf(
+            localStore.indexUrl,
+            remoteStore.indexUrl,
+        )
+    }
+
+    @Test
+    fun `merge does not duplicate extension stores by index url`() {
+        val localStore = BackupExtensionStore(
+            indexUrl = "https://example.com/repo.json",
+            name = "Local name",
+            badgeLabel = "L",
+            signingKey = "local-key",
+            contactWebsite = "https://local.example.com",
+            contactDiscord = null,
+            isLegacy = false,
+            extensionListUrl = null,
+        )
+        val remoteStore = BackupExtensionStore(
+            indexUrl = "https://example.com/repo.json",
+            name = "Remote name",
+            badgeLabel = "R",
+            signingKey = "remote-key",
+            contactWebsite = "https://remote.example.com",
+            contactDiscord = null,
+            isLegacy = false,
+            extensionListUrl = null,
+        )
+
+        val merged = service.merge(
+            local = Backup(backupManga = emptyList(), backupExtensionStores = listOf(localStore)),
+            remote = Backup(backupManga = emptyList(), backupExtensionStores = listOf(remoteStore)),
+        )
+
+        val stores = merged.backup!!.backupExtensionStores
+        stores.map { it.indexUrl } shouldContainExactly listOf(localStore.indexUrl)
+        stores.single().name shouldBe "Local name"
+    }
+
+    @Test
+    fun `merge keeps feeds from both devices`() {
+        val localFeed = BackupFeed(source = 1L, global = true, savedSearch = null)
+        val remoteFeed = BackupFeed(
+            source = 2L,
+            global = false,
+            savedSearch = BackupSavedSearch(
+                name = "Popular",
+                query = "q",
+                filterList = "[]",
+                source = 2L,
+            ),
+        )
+
+        val merged = service.merge(
+            local = Backup(backupManga = emptyList(), backupFeeds = listOf(localFeed)),
+            remote = Backup(backupManga = emptyList(), backupFeeds = listOf(remoteFeed)),
+        )
+
+        merged.backup!!.backupFeeds.map { it.source } shouldContainExactly listOf(1L, 2L)
+    }
+    // KMK <--
 }

@@ -47,7 +47,9 @@ class PreferenceBackupCreator(
     @Suppress("UNCHECKED_CAST")
     private fun Map<String, *>.toBackupPreferences(): List<BackupPreference> {
         return this
-            .filterKeys { !Preference.isAppState(it) }
+            // KMK --> Allow selected app-state prefs that are needed across synced devices.
+            .filterKeys { !Preference.isAppState(it) || isSyncAllowedAppState(it) }
+            // KMK <--
             .mapNotNull { (key, value) ->
                 when (value) {
                     is Int -> BackupPreference(key, IntPreferenceValue(value))
@@ -82,5 +84,13 @@ class PreferenceBackupCreator(
         if (key != "${prefix}12") return listOf(this)
         return listOf(this, copy(key = "${prefix}63"))
     }
+
+    private fun isSyncAllowedAppState(key: String): Boolean {
+        return key in syncAllowedAppStateKeys
+    }
+
+    private val syncAllowedAppStateKeys = setOf(
+        Preference.appStateKey("trusted_extensions"),
+    )
     // KMK <--
 }
