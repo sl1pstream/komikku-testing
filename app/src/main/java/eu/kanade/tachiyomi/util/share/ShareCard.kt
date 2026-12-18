@@ -401,9 +401,9 @@ object ShareCard {
                 HEIGHT - 132f,
                 footerPaint,
             )
-            // Next to the footer text, draw the app icon without its background
-            // (ic_launcher_foreground), same height as the source icon slot (58f)
-            val appIcon = context.getDrawable(R.drawable.ic_launcher_foreground)
+            // Next to the footer text, draw the app icon (no-background version used in Settings)
+            // at the same height as the source icon slot (58f)
+            val appIcon = context.getDrawable(R.drawable.ic_komikku)
             if (appIcon != null) {
                 val appIconIntrinsicWidth = appIcon.intrinsicWidth
                 val appIconIntrinsicHeight = appIcon.intrinsicHeight
