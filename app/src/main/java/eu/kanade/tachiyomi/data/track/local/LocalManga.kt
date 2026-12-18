@@ -172,6 +172,13 @@ class LocalManga(id: Long) : BaseTracker(id, "Local"), CreatableTracker, Deletab
     }
 
     override suspend fun update(track: Track, didReadChapter: Boolean): Track = withIOContext {
+        // KMK -->
+        if (track.status != COMPLETED && didReadChapter) {
+            val isCompleted = track.total_chapters > 0 &&
+                track.last_chapter_read.toLong() == track.total_chapters
+            track.status = if (isCompleted) COMPLETED else READING
+        }
+        // KMK <--
         val payload = JSONObject().apply {
             put("status", track.status.toServerStatus())
             put("chapter", track.last_chapter_read.toInt())
