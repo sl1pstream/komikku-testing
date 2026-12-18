@@ -29,6 +29,7 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import eu.kanade.domain.share.service.ShareCardPreferences
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.saver.Image
 import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.saver.Location
@@ -393,12 +394,40 @@ object ShareCard {
                 color = mutedTextColor
                 textSize = 28f
             }
+            val footerText = context.stringResource(KMR.strings.share_card_footer)
             canvas.drawText(
-                context.stringResource(KMR.strings.share_card_footer),
+                footerText,
                 textX,
                 HEIGHT - 132f,
                 footerPaint,
             )
+            // Next to the footer text, draw the app icon (no-background version used in Settings)
+            // at the same height as the source icon slot (58f)
+            val appIcon = context.getDrawable(R.drawable.ic_komikku)
+            if (appIcon != null) {
+                val appIconIntrinsicWidth = appIcon.intrinsicWidth
+                val appIconIntrinsicHeight = appIcon.intrinsicHeight
+                val hasIntrinsicSize = appIconIntrinsicWidth > 0 && appIconIntrinsicHeight > 0
+                val appIconScale = if (hasIntrinsicSize) {
+                    minOf(58f / appIconIntrinsicWidth, 58f / appIconIntrinsicHeight)
+                } else {
+                    1f
+                }
+                val appIconWidth = if (hasIntrinsicSize) appIconIntrinsicWidth * appIconScale else 58f
+                val appIconHeight = if (hasIntrinsicSize) appIconIntrinsicHeight * appIconScale else 58f
+                val footerTextWidth = footerPaint.measureText(footerText)
+                val appIconLeft = textX + footerTextWidth + 10f
+                // center the icon on the footer text line
+                val textCenterY = (HEIGHT - 132f) - footerPaint.textSize / 2f
+                val appIconTop = textCenterY - appIconHeight / 2f
+                appIcon.setBounds(
+                    appIconLeft.roundToInt(),
+                    appIconTop.roundToInt(),
+                    (appIconLeft + appIconWidth).roundToInt(),
+                    (appIconTop + appIconHeight).roundToInt(),
+                )
+                appIcon.draw(canvas)
+            }
         }
     }
 
