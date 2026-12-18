@@ -18,6 +18,7 @@ import eu.kanade.tachiyomi.source.sourcePreferences
 import exh.EXHMigrations
 import exh.log.xLogE
 import tachiyomi.core.common.preference.AndroidPreferenceStore
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.plusAssign
 import tachiyomi.domain.category.interactor.GetCategories
@@ -65,73 +66,77 @@ class PreferenceRestorer(
         val categoriesByName = allCategories.associateBy { it.name }
         val backupCategoriesById = backupCategories?.associateBy { it.id.toString() }.orEmpty()
         val prefs = preferenceStore.getAll()
-        toRestore.forEach { (key, value) ->
-            try {
-                when (value) {
-                    is IntPreferenceValue -> {
-                        if (prefs[key] is Int?) {
-                            val newValue = if (key == LibraryPreferences.DEFAULT_CATEGORY_PREF_KEY) {
-                                backupCategoriesById[value.value.toString()]
-                                    ?.let { categoriesByName[it.name]?.id?.toInt() }
-                            } else {
-                                value.value
-                            }
+        toRestore
+            // KMK --> Skip app-state prefs, except selected ones needed across synced devices.
+            .filterNot { Preference.isAppState(it.key) && !isSyncAllowedAppState(it.key) }
+            // KMK <--
+            .forEach { (key, value) ->
+                try {
+                    when (value) {
+                        is IntPreferenceValue -> {
+                            if (prefs[key] is Int?) {
+                                val newValue = if (key == LibraryPreferences.DEFAULT_CATEGORY_PREF_KEY) {
+                                    backupCategoriesById[value.value.toString()]
+                                        ?.let { categoriesByName[it.name]?.id?.toInt() }
+                                } else {
+                                    value.value
+                                }
 
-                            newValue?.let { preferenceStore.getInt(key).set(it) }
+                                newValue?.let { preferenceStore.getInt(key).set(it) }
+                            }
                         }
-                    }
-                    is LongPreferenceValue -> {
-                        if (prefs[key] is Long?) {
-                            preferenceStore.getLong(key).set(value.value)
+                        is LongPreferenceValue -> {
+                            if (prefs[key] is Long?) {
+                                preferenceStore.getLong(key).set(value.value)
+                            }
                         }
-                    }
-                    is FloatPreferenceValue -> {
-                        if (prefs[key] is Float?) {
-                            preferenceStore.getFloat(key).set(value.value)
+                        is FloatPreferenceValue -> {
+                            if (prefs[key] is Float?) {
+                                preferenceStore.getFloat(key).set(value.value)
+                            }
                         }
-                    }
-                    is StringPreferenceValue -> {
-                        if (prefs[key] is String?) {
-                            preferenceStore.getString(key).set(value.value)
+                        is StringPreferenceValue -> {
+                            if (prefs[key] is String?) {
+                                preferenceStore.getString(key).set(value.value)
+                            }
                         }
-                    }
-                    is BooleanPreferenceValue -> {
-                        if (prefs[key] is Boolean?) {
-                            preferenceStore.getBoolean(key).set(value.value)
+                        is BooleanPreferenceValue -> {
+                            if (prefs[key] is Boolean?) {
+                                preferenceStore.getBoolean(key).set(value.value)
+                            }
                         }
-                    }
-                    is StringSetPreferenceValue -> {
-                        if (prefs[key] is Set<*>?) {
-                            val restored = restoreCategoriesPreference(
-                                key,
-                                value.value,
-                                preferenceStore,
-                                backupCategoriesById,
-                                categoriesByName,
-                            )
-                            if (!restored) {
-                                // KMK -->
-                                when (key) {
-                                    SourcePreferences.PINNED_SOURCES_PREF_KEY ->
-                                        restorePinnedSourcesPreference(
-                                            key,
-                                            value.value,
-                                            preferenceStore,
-                                        )
-                                    else ->
-                                        // KMK <--
-                                        preferenceStore.getStringSet(key).set(value.value)
+                        is StringSetPreferenceValue -> {
+                            if (prefs[key] is Set<*>?) {
+                                val restored = restoreCategoriesPreference(
+                                    key,
+                                    value.value,
+                                    preferenceStore,
+                                    backupCategoriesById,
+                                    categoriesByName,
+                                )
+                                if (!restored) {
+                                    // KMK -->
+                                    when (key) {
+                                        SourcePreferences.PINNED_SOURCES_PREF_KEY ->
+                                            restorePinnedSourcesPreference(
+                                                key,
+                                                value.value,
+                                                preferenceStore,
+                                            )
+                                        else ->
+                                            // KMK <--
+                                            preferenceStore.getStringSet(key).set(value.value)
+                                    }
                                 }
                             }
                         }
                     }
+                } catch (e: Exception) {
+                    // KMK -->
+                    xLogE("Failed to restore preference <$key>", e)
+                    // KMK <--
                 }
-            } catch (e: Exception) {
-                // KMK -->
-                xLogE("Failed to restore preference <$key>", e)
-                // KMK <--
             }
-        }
     }
 
     private fun restoreCategoriesPreference(
@@ -166,4 +171,14 @@ class PreferenceRestorer(
         val valueToSet = EXHMigrations.migrateSourceIds(value)
         preferenceStore.getStringSet(key).set(valueToSet)
     }
+
+    // KMK -->
+    private fun isSyncAllowedAppState(key: String): Boolean {
+        return key in syncAllowedAppStateKeys
+    }
+
+    private val syncAllowedAppStateKeys = setOf(
+        Preference.appStateKey("trusted_extensions"),
+    )
+    // KMK <--
 }
