@@ -201,6 +201,8 @@
     <string name="pref_floating_nav_bar">Floating navigation bar</string>
     <string name="pref_floating_nav_bar_glass">Frosted glass navigation bar</string>
     <string name="pref_floating_nav_bar_glass_blur">Frosted glass blur</string>
+    <string name="pref_floating_nav_bar_collapse_on_scroll">Collapse navigation bar on scroll</string>
+    <string name="pref_floating_nav_bar_collapse_on_scroll_summary">Tap the collapsed bar to expand it; tap the active icon again for its usual action</string>
     <string name="batch_add_description">Support: MangaDex, E-H, ExH, nH, 8Muses</string>
     <!-- Connections section -->
     <string name="special_services">Special Services</string>

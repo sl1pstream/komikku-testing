@@ -369,6 +369,12 @@ object SettingsAppearanceScreen : SearchableSettings {
                     enabled = floatingNavBar && floatingNavBarGlass,
                     onValueChanged = { uiPreferences.floatingNavBarGlassBlur.set(it) },
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.floatingNavBarCollapseOnScroll,
+                    title = stringResource(KMR.strings.pref_floating_nav_bar_collapse_on_scroll),
+                    subtitle = stringResource(KMR.strings.pref_floating_nav_bar_collapse_on_scroll_summary),
+                    enabled = floatingNavBar,
+                ),
                 // KMK <--
             ),
         )
