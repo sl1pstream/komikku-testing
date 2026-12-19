@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
@@ -55,14 +56,20 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -158,6 +165,9 @@ object HomeScreen : Screen() {
         val floatingNavBarGlassBlur by remember {
             Injekt.get<UiPreferences>().floatingNavBarGlassBlur.asState(scope)
         }
+        val floatingNavBarCollapseOnScroll by remember {
+            Injekt.get<UiPreferences>().floatingNavBarCollapseOnScroll.asState(scope)
+        }
         // KMK <--
         // SY <--
 
@@ -180,6 +190,21 @@ object HomeScreen : Screen() {
                 val barHeight = remember { mutableIntStateOf(0) }
                 val floatingShown by rememberUpdatedState(useFloatingBar && bottomNavVisible)
                 val floatingBarInsets = remember { FloatingBarInsets { if (floatingShown) barHeight.intValue else 0 } }
+                val collapseOnScrollEnabled = rememberUpdatedState(useFloatingBar && floatingNavBarCollapseOnScroll)
+                var floatingBarCollapsed by remember { mutableStateOf(false) }
+                LaunchedEffect(tabNavigator.current::class) {
+                    floatingBarCollapsed = false
+                }
+                val floatingScrollConnection = remember {
+                    object : NestedScrollConnection {
+                        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                            if (!collapseOnScrollEnabled.value) return Offset.Zero
+                            if (available.y < -12f) floatingBarCollapsed = true
+                            if (available.y > 12f) floatingBarCollapsed = false
+                            return Offset.Zero
+                        }
+                    }
+                }
                 // KMK <--
                 Scaffold(
                     startBar = {
@@ -241,7 +266,8 @@ object HomeScreen : Screen() {
                                 .consumeWindowInsets(contentPadding)
                                 // The source is the tabs layer itself, drawn before the bar overlay:
                                 // Haze samples what this layer drew behind the pill
-                                .then(if (useGlassBar) Modifier.hazeSource(hazeState) else Modifier),
+                                .then(if (useGlassBar) Modifier.hazeSource(hazeState) else Modifier)
+                                .nestedScroll(floatingScrollConnection),
                         ) {
                             // The tabs draw under the bar; their Scaffolds keep content clear of it
                             // through LocalFloatingBarInsets
@@ -275,6 +301,7 @@ object HomeScreen : Screen() {
                                     selectedIndex = shownTabs.indexOfFirst { it::class == tabNavigator.current::class }
                                         .coerceAtLeast(0),
                                     showSelectedLabel = alwaysShowLabel,
+                                    collapsed = collapseOnScrollEnabled.value && floatingBarCollapsed,
                                     glass = useGlassBar,
                                     hazeState = hazeState,
                                     glassBlur = floatingNavBarGlassBlur.dp,
@@ -286,6 +313,7 @@ object HomeScreen : Screen() {
                                             scope.launch { tab.onReselect(navigator) }
                                         }
                                     },
+                                    onExpand = { floatingBarCollapsed = false },
                                 )
                             }
                         }
@@ -478,11 +506,13 @@ object HomeScreen : Screen() {
         tabs: List<eu.kanade.presentation.util.Tab>,
         selectedIndex: Int,
         showSelectedLabel: Boolean,
+        collapsed: Boolean = false,
         glass: Boolean = false,
         hazeState: HazeState? = null,
         glassBlur: Dp = 24.dp,
         badge: @Composable (eu.kanade.presentation.util.Tab) -> (@Composable () -> Unit)?,
         onClick: (eu.kanade.presentation.util.Tab) -> Unit,
+        onExpand: () -> Unit = {},
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -501,7 +531,7 @@ object HomeScreen : Screen() {
             val measurer = rememberTextMeasurer()
             val labelStyle = MaterialTheme.typography.labelLarge
             val density = LocalDensity.current
-            val showLabel = showSelectedLabel && selectedTab != null && with(density) {
+            val showLabel = !collapsed && showSelectedLabel && selectedTab != null && with(density) {
                 measurer.measure(selectedTab.options.title, labelStyle, maxLines = 1).size.width.toDp() <= labelRoom
             }
             Surface(
@@ -533,22 +563,32 @@ object HomeScreen : Screen() {
                 Row(
                     modifier = Modifier
                         .selectableGroup()
-                        .padding(FloatingBarPadding),
+                        .padding(FloatingBarPadding)
+                        .animateContentSize(),
                     horizontalArrangement = Arrangement.spacedBy(FloatingTabSpacing),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     tabs.forEachIndexed { index, tab ->
                         val selected = index == selectedIndex
-                        FloatingTabItem(
-                            tab = tab,
-                            selected = selected,
-                            showLabel = selected && showLabel,
-                            badge = badge(tab),
-                            labelStyle = labelStyle,
-                            glass = glass,
-                            onClick = { onClick(tab) },
-                            modifier = if (selected) Modifier.weight(1f, fill = false) else Modifier,
-                        )
+                        AnimatedVisibility(
+                            visible = !collapsed || selected,
+                            enter = fadeIn() + expandHorizontally(),
+                            exit = fadeOut() + shrinkHorizontally(),
+                        ) {
+                            FloatingTabItem(
+                                tab = tab,
+                                selected = selected,
+                                showLabel = selected && showLabel,
+                                compact = collapsed && selected,
+                                badge = badge(tab),
+                                labelStyle = labelStyle,
+                                glass = glass,
+                                onClick = {
+                                    if (collapsed && selected) onExpand() else onClick(tab)
+                                },
+                                modifier = if (selected) Modifier.weight(1f, fill = false) else Modifier,
+                            )
+                        }
                     }
                 }
             }
@@ -560,6 +600,7 @@ object HomeScreen : Screen() {
         tab: eu.kanade.presentation.util.Tab,
         selected: Boolean,
         showLabel: Boolean,
+        compact: Boolean = false,
         badge: (@Composable () -> Unit)?,
         labelStyle: TextStyle,
         glass: Boolean = false,
@@ -602,7 +643,7 @@ object HomeScreen : Screen() {
                     .background(background)
                     .indication(interactionSource, ripple()),
             )
-            FloatingTabContent(tab, selected, showLabel, badge, content, labelStyle)
+            FloatingTabContent(tab, selected, showLabel, compact, badge, content, labelStyle)
         }
     }
 
@@ -611,12 +652,13 @@ object HomeScreen : Screen() {
         tab: eu.kanade.presentation.util.Tab,
         selected: Boolean,
         showLabel: Boolean,
+        compact: Boolean = false,
         badge: (@Composable () -> Unit)?,
         content: Color,
         labelStyle: TextStyle,
     ) {
         val padding by animateDpAsState(
-            if (selected) FloatingSelectedPadding else FloatingTabPadding,
+            if (selected && !compact) FloatingSelectedPadding else FloatingTabPadding,
             label = "tabPadding",
         )
         Row(
