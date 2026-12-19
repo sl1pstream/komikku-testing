@@ -5,7 +5,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -564,7 +566,7 @@ object HomeScreen : Screen() {
                     modifier = Modifier
                         .selectableGroup()
                         .padding(FloatingBarPadding)
-                        .animateContentSize(),
+                        .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)),
                     horizontalArrangement = Arrangement.spacedBy(FloatingTabSpacing),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -572,8 +574,10 @@ object HomeScreen : Screen() {
                         val selected = index == selectedIndex
                         AnimatedVisibility(
                             visible = !collapsed || selected,
-                            enter = fadeIn() + expandHorizontally(),
-                            exit = fadeOut() + shrinkHorizontally(),
+                            enter = fadeIn(tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
+                                expandHorizontally(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)),
+                            exit = fadeOut(tween(durationMillis = 180, easing = FastOutSlowInEasing)) +
+                                shrinkHorizontally(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)),
                         ) {
                             FloatingTabItem(
                                 tab = tab,
@@ -658,7 +662,8 @@ object HomeScreen : Screen() {
         labelStyle: TextStyle,
     ) {
         val padding by animateDpAsState(
-            if (selected && !compact) FloatingSelectedPadding else FloatingTabPadding,
+            targetValue = if (selected && !compact) FloatingSelectedPadding else FloatingTabPadding,
+            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
             label = "tabPadding",
         )
         Row(
@@ -675,8 +680,10 @@ object HomeScreen : Screen() {
             }
             AnimatedVisibility(
                 visible = showLabel,
-                enter = expandHorizontally() + fadeIn(),
-                exit = shrinkHorizontally() + fadeOut(),
+                enter = expandHorizontally(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
+                    fadeIn(tween(durationMillis = 220, easing = FastOutSlowInEasing)),
+                exit = shrinkHorizontally(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
+                    fadeOut(tween(durationMillis = 180, easing = FastOutSlowInEasing)),
             ) {
                 Text(
                     text = tab.options.title,
