@@ -565,19 +565,24 @@ object HomeScreen : Screen() {
                 Row(
                     modifier = Modifier
                         .selectableGroup()
-                        .padding(FloatingBarPadding)
-                        .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)),
-                    horizontalArrangement = Arrangement.spacedBy(FloatingTabSpacing),
+                        .padding(FloatingBarPadding),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     tabs.forEachIndexed { index, tab ->
                         val selected = index == selectedIndex
                         AnimatedVisibility(
                             visible = !collapsed || selected,
+                            modifier = if (selected) Modifier.weight(1f, fill = false) else Modifier,
                             enter = fadeIn(tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
-                                expandHorizontally(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)),
+                                expandHorizontally(
+                                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                                    expandFrom = Alignment.CenterHorizontally,
+                                ),
                             exit = fadeOut(tween(durationMillis = 180, easing = FastOutSlowInEasing)) +
-                                shrinkHorizontally(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)),
+                                shrinkHorizontally(
+                                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                                    shrinkTowards = Alignment.CenterHorizontally,
+                                ),
                         ) {
                             FloatingTabItem(
                                 tab = tab,
@@ -590,7 +595,7 @@ object HomeScreen : Screen() {
                                 onClick = {
                                     if (collapsed && selected) onExpand() else onClick(tab)
                                 },
-                                modifier = if (selected) Modifier.weight(1f, fill = false) else Modifier,
+                                modifier = Modifier.padding(horizontal = FloatingTabSpacing / 2),
                             )
                         }
                     }
