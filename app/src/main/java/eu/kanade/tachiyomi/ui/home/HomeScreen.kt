@@ -134,6 +134,12 @@ object HomeScreen : Screen() {
     private val openTabEvent = Channel<Tab>()
     private val showBottomNavEvent = Channel<Boolean>()
 
+    // KMK -->
+    // Session-level: survives leaving the home screen for a page without the
+    // navbar and coming back, but resets on process death and on tab changes.
+    private var floatingBarCollapsedState = mutableStateOf(false)
+    // KMK <--
+
     @Suppress("ConstPropertyName")
     private const val TabFadeDuration = 200
 
@@ -193,7 +199,9 @@ object HomeScreen : Screen() {
                 val floatingShown by rememberUpdatedState(useFloatingBar && bottomNavVisible)
                 val floatingBarInsets = remember { FloatingBarInsets { if (floatingShown) barHeight.intValue else 0 } }
                 val collapseOnScrollEnabled = rememberUpdatedState(useFloatingBar && floatingNavBarCollapseOnScroll)
-                var floatingBarCollapsed by remember { mutableStateOf(false) }
+                // KMK -->
+                var floatingBarCollapsed by floatingBarCollapsedState
+                // KMK <--
                 LaunchedEffect(tabNavigator.current::class) {
                     floatingBarCollapsed = false
                 }
