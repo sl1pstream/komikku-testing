@@ -62,6 +62,16 @@ abstract class SyncService(
             remoteSyncData.backup?.backupSavedSearches,
         )
         // SY <--
+        // KMK -->
+        val mergedExtensionStoresList = mergeExtensionStoreLists(
+            localSyncData.backup?.backupExtensionStores,
+            remoteSyncData.backup?.backupExtensionStores,
+        )
+        val mergedFeedsList = mergeFeedLists(
+            localSyncData.backup?.backupFeeds,
+            remoteSyncData.backup?.backupFeeds,
+        )
+        // KMK <--
 
         // Create the merged Backup object
         val mergedBackup = Backup(
@@ -74,6 +84,10 @@ abstract class SyncService(
             // SY -->
             backupSavedSearches = mergedSavedSearchesList,
             // SY <--
+            // KMK -->
+            backupExtensionStores = mergedExtensionStoresList,
+            backupFeeds = mergedFeedsList,
+            // KMK <--
         )
 
         // Create the merged SData object
@@ -544,4 +558,38 @@ abstract class SyncService(
         return mergedSearches
     }
     // SY <--
+
+    // KMK -->
+    private fun mergeExtensionStoreLists(
+        localStores: List<eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore>?,
+        remoteStores: List<eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore>?,
+    ): List<eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore> {
+        val localMap = localStores.orEmpty().associateBy { it.indexUrl }
+        val remoteMap = remoteStores.orEmpty().associateBy { it.indexUrl }
+        return (localMap.keys + remoteMap.keys).distinct().mapNotNull { indexUrl ->
+            localMap[indexUrl] ?: remoteMap[indexUrl]
+        }
+    }
+
+    private fun mergeFeedLists(
+        localFeeds: List<eu.kanade.tachiyomi.data.backup.models.BackupFeed>?,
+        remoteFeeds: List<eu.kanade.tachiyomi.data.backup.models.BackupFeed>?,
+    ): List<eu.kanade.tachiyomi.data.backup.models.BackupFeed> {
+        fun feedKey(feed: eu.kanade.tachiyomi.data.backup.models.BackupFeed): String {
+            val saved = feed.savedSearch
+            val savedKey = if (saved == null) {
+                "null"
+            } else {
+                "${saved.source}|${saved.name}|${saved.query}|${saved.filterList}"
+            }
+            return "${feed.source}|${feed.global}|$savedKey"
+        }
+
+        val localMap = localFeeds.orEmpty().associateBy(::feedKey)
+        val remoteMap = remoteFeeds.orEmpty().associateBy(::feedKey)
+        return (localMap.keys + remoteMap.keys).distinct().mapNotNull { key ->
+            localMap[key] ?: remoteMap[key]
+        }
+    }
+    // KMK <--
 }
