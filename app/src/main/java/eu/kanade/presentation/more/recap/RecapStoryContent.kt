@@ -88,6 +88,8 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.math.abs
@@ -430,9 +432,15 @@ fun RecapStoryContent(
                 return@launch
             }
             // KMK <--
+            // KMK -->
+            // A timestamp makes each save a fresh MediaStore row. Reusing an existing
+            // row owned by another install fails with RecoverableSecurityException
+            // on Android 10+ when the app tries to open it for writing.
             val name = "recap_" +
                 data.recap.period.key().replace(":", "-").lowercase(Locale.ROOT) +
-                "_" + page.name.lowercase(Locale.ROOT)
+                "_" + page.name.lowercase(Locale.ROOT) +
+                "_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
+            // KMK <--
             val saved = withContext(Dispatchers.IO) {
                 runCatching {
                     ImageSaver(context).save(
