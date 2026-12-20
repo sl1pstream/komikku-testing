@@ -30,6 +30,10 @@ class AchievementPreferences(
     fun unlockedTimestamps() = preferenceStore.getString("pref_achievement_timestamps", "")
 
     fun organicChaptersRead() = preferenceStore.getLong("pref_organic_chapters_read", 0)
+    // KMK -->
+    /** True once the chapter counter has been seeded from the DB, or after a deliberate wipe. */
+    fun chapterSeedDone() = preferenceStore.getBoolean("pref_achievement_chapter_seed_done", false)
+    // KMK <--
     fun mangaFinishedCount() = preferenceStore.getLong("pref_achievement_manga_finished", 0)
     fun libraryMangaCount() = preferenceStore.getLong("pref_achievement_library_count", 0)
     fun totalReadingTimeMinutes() = preferenceStore.getLong("pref_achievement_reading_time_minutes", 0)
@@ -265,6 +269,10 @@ class AchievementPreferences(
         unlockedAchievements().set("")
         unlockedTimestamps().set("")
         organicChaptersRead().set(0)
+        // KMK -->
+        // A wipe is deliberate: don't let the next seed restore the chapter count.
+        chapterSeedDone().set(true)
+        // KMK <--
         mangaFinishedCount().set(0)
         libraryMangaCount().set(0)
         totalReadingTimeMinutes().set(0)

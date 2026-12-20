@@ -94,6 +94,36 @@ class AchievementBackfill(
         }
     }
 
+    // KMK -->
+    /**
+     * Seeds the lifetime chapter counter from the live DB once. This is deliberately
+     * outside the backfill version gate: a restored backup can carry "backfill done"
+     * together with a zero counter, which previously left every chapter badge locked
+     * forever. Never lowers an existing counter, so lifetime progress is preserved.
+     */
+    suspend fun reseedOrganicChaptersIfNeeded() {
+        if (!prefs.achievementsEnabled().get() || prefs.chapterSeedDone().get()) return
+        withContext(Dispatchers.IO) {
+            val notificationsWereSuppressed = prefs.suppressNotifications
+            prefs.suppressNotifications = true
+            try {
+                val dbCount = chapterRepository.getReadCount()
+                val current = prefs.organicChaptersRead().get().coerceAtLeast(0L)
+                val seeded = maxOf(current, dbCount)
+                manager.syncOrganicChapters(seeded)
+                prefs.chapterSeedDone().set(true)
+                logcat(LogPriority.INFO) { "Achievement chapter seed: counter=$seeded db=$dbCount" }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (throwable: Throwable) {
+                logcat(LogPriority.ERROR, throwable) { "Achievement chapter seed failed" }
+            } finally {
+                prefs.suppressNotifications = notificationsWereSuppressed
+            }
+        }
+    }
+    // KMK <--
+
     /**
      * Re-derives the tracker-backed progress - completed titles, track score, saved tracker
      * count - from the track table. Runs on every launch rather than behind the import version:

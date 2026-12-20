@@ -12,6 +12,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import eu.kanade.tachiyomi.data.BackupRestoreStatus
+import eu.kanade.tachiyomi.data.achievement.AchievementBackfill
 import eu.kanade.tachiyomi.data.backup.BackupNotifier
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.system.cancelNotification
@@ -54,6 +55,12 @@ class BackupRestoreJob(private val context: Context, workerParams: WorkerParamet
 
         return try {
             BackupRestorer(context, notifier, isSync).restore(uri, options)
+            // KMK -->
+            // A restored backup can carry "backfill done" with a zero chapter counter.
+            // Re-seed from the freshly restored library so its badges unlock.
+            runCatching { Injekt.get<AchievementBackfill>().reseedOrganicChaptersIfNeeded() }
+                .onFailure { logcat(LogPriority.ERROR, it) { "Achievement chapter seed after restore failed" } }
+            // KMK <--
             Result.success()
         } catch (e: Exception) {
             if (e is CancellationException) {
