@@ -78,3 +78,8 @@ WHERE chapter_id = :chapterId;
 getReadDuration:
 SELECT coalesce(sum(time_read), 0)
 FROM history;
+
+getAllReadDates:
+SELECT last_read
+FROM history
+WHERE last_read > 0;
