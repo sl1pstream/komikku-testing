@@ -231,6 +231,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         // KMK achievements -->
         scope.launch {
             val achievementBackfill = Injekt.get<AchievementBackfill>()
+            // KMK -->
+            // Seed the lifetime chapter counter independently of the version gate: a
+            // restored backup can mark the backfill done while leaving the counter at 0.
+            runCatching { achievementBackfill.reseedOrganicChaptersIfNeeded() }
+                .onFailure { logcat(LogPriority.ERROR, it) { "Achievement chapter seed failed" } }
+            // KMK <--
             if (!Injekt.get<AchievementPreferences>().backfillDone()) {
                 runCatching {
                     kotlinx.coroutines.withContext(Dispatchers.IO) {
