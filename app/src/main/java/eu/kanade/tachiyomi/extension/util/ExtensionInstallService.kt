@@ -56,6 +56,14 @@ class ExtensionInstallService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // KMK -->
+        intent?.getStringExtra(EXTRA_UNINSTALL_PACKAGE_NAME)?.let { pkgName ->
+            installer = installer ?: ShizukuInstaller(this)
+            (installer as? ShizukuInstaller)?.uninstallApk(pkgName)
+            return START_NOT_STICKY
+        }
+        // KMK <--
+
         val uri = intent?.data
         val id = intent?.getLongExtra(EXTRA_DOWNLOAD_ID, -1)?.takeIf { it != -1L }
         val installerUsed = intent?.getSerializableExtraCompat<BasePreferences.ExtensionInstaller>(EXTRA_INSTALLER)
@@ -89,6 +97,10 @@ class ExtensionInstallService : Service() {
     companion object {
         private const val EXTRA_INSTALLER = "EXTRA_INSTALLER"
 
+        // KMK -->
+        const val EXTRA_UNINSTALL_PACKAGE_NAME = "EXTRA_UNINSTALL_PACKAGE_NAME"
+        // KMK <--
+
         fun getIntent(
             context: Context,
             downloadId: Long,
@@ -100,5 +112,15 @@ class ExtensionInstallService : Service() {
                 .putExtra(EXTRA_DOWNLOAD_ID, downloadId)
                 .putExtra(EXTRA_INSTALLER, installer)
         }
+
+        // KMK -->
+        fun getUninstallIntent(
+            context: Context,
+            pkgName: String,
+        ): Intent {
+            return Intent(context, ExtensionInstallService::class.java)
+                .putExtra(EXTRA_UNINSTALL_PACKAGE_NAME, pkgName)
+        }
+        // KMK <--
     }
 }

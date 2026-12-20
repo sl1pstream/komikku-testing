@@ -25,9 +25,11 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import rikka.shizuku.Shizuku
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -189,15 +191,28 @@ internal class ExtensionInstaller(
      * @param pkgName The package name of the extension to uninstall
      */
     fun uninstallApk(pkgName: String) {
-        if (context.isPackageInstalled(pkgName)) {
-            @Suppress("DEPRECATION")
-            val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, "package:$pkgName".toUri())
-                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-        } else {
+        // KMK -->
+        if (!context.isPackageInstalled(pkgName)) {
             ExtensionLoader.uninstallPrivateExtension(context, pkgName)
             ExtensionInstallReceiver.notifyRemoved(context, pkgName)
+            return
         }
+
+        if (extensionInstaller.get() == BasePreferences.ExtensionInstaller.SHIZUKU) {
+            if (Shizuku.pingBinder()) {
+                val intent = ExtensionInstallService.getUninstallIntent(context, pkgName)
+                ContextCompat.startForegroundService(context, intent)
+            } else {
+                context.toast(MR.strings.ext_installer_shizuku_stopped)
+            }
+            return
+        }
+        // KMK <--
+
+        @Suppress("DEPRECATION")
+        val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, "package:$pkgName".toUri())
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
     }
 
     /**
