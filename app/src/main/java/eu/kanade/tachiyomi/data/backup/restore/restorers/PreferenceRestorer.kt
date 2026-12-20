@@ -69,6 +69,9 @@ class PreferenceRestorer(
         toRestore
             // KMK --> Skip app-state prefs, except selected ones needed across synced devices.
             .filterNot { Preference.isAppState(it.key) && !isSyncAllowedAppState(it.key) }
+            // Houri uses Comick tracker ID 63, while Komikku stores
+            // the same private preferences under ID 12.
+            .map { it.withComickTrackerId(from = 63, to = 12) }
             // KMK <--
             .forEach { (key, value) ->
                 try {
@@ -138,6 +141,20 @@ class PreferenceRestorer(
                 }
             }
     }
+
+    // KMK -->
+    private fun BackupPreference.withComickTrackerId(from: Int, to: Int): BackupPreference {
+        val comickPreferencePrefixes = listOf(
+            "pref_mangasync_username_",
+            "pref_mangasync_password_",
+            "pref_tracker_auth_expired_",
+            "track_token_",
+        ).map { Preference.privateKey(it) }
+        val prefix = comickPreferencePrefixes.firstOrNull { key.startsWith(it) } ?: return this
+        if (key != "$prefix$from") return this
+        return copy(key = "$prefix$to")
+    }
+    // KMK <--
 
     private fun restoreCategoriesPreference(
         key: String,
