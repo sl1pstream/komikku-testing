@@ -6,6 +6,7 @@ import android.view.PixelCopy
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -75,9 +76,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.history.model.PeriodRecap
 import tachiyomi.domain.history.model.RecapPeriod
 import tachiyomi.domain.manga.model.Manga
@@ -90,11 +94,24 @@ import kotlin.math.abs
 import android.graphics.Color as AndroidColor
 
 private fun pageDurationMs(page: RecapStoryPage): Long = when (page) {
-    RecapStoryPage.OPENER -> 3_500L
-    RecapStoryPage.MOST_READ, RecapStoryPage.COMPLETED -> 5_000L
+    RecapStoryPage.OPENER -> 4_500L
+    RecapStoryPage.MOST_READ, RecapStoryPage.COMPLETED -> 6_500L
     RecapStoryPage.CARD -> Long.MAX_VALUE
-    else -> 4_500L
+    else -> 6_000L
 }
+
+// KMK -->
+/** Time for a page's transition, staggered fades and count-up to finish drawing. */
+private fun pageSettleMs(page: RecapStoryPage): Long {
+    val longestEntrance = when (page) {
+        RecapStoryPage.OPENER -> 450L
+        RecapStoryPage.NUMBERS, RecapStoryPage.CARD -> 900L
+        else -> 680L // fadeInOnAppear's largest delay (330 ms) + its 350 ms duration
+    }
+    // 450 ms AnimatedContent slide, plus a small buffer before capture.
+    return 450L + longestEntrance + 150L
+}
+// KMK <--
 
 /** The title whose cover accents [page] (seed color + backdrop). */
 private fun relevantMangaId(page: RecapStoryPage, recap: PeriodRecap): Long? = when (page) {
@@ -157,17 +174,25 @@ private suspend fun loadCoverColors(
     }.awaitAll().filterNotNull().toMap()
 }
 
+// KMK -->
 @Composable
-private fun CoverBackdrop(manga: Manga?, seed: Color) {
+private fun CoverBackdrop(manga: Manga?, seed: Color, onSettled: () -> Unit) {
     if (manga == null) return
+    val context = LocalContext.current
     Box(modifier = Modifier.fillMaxSize()) {
         coil3.compose.SubcomposeAsyncImage(
-            model = manga.asMangaCover(),
+            // Software bitmaps let the capture fallback draw this page too.
+            model = ImageRequest.Builder(context)
+                .data(manga.asMangaCover())
+                .allowHardware(false)
+                .build(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
                 .alpha(0.32f),
+            onSuccess = { onSettled() },
+            onError = { onSettled() },
             error = {
                 // KMK -->
                 // Show a visible placeholder instead of a blank backdrop when the
@@ -199,6 +224,7 @@ private fun CoverBackdrop(manga: Manga?, seed: Color) {
         )
     }
 }
+// KMK <--
 
 @Composable
 fun RecapStoryContent(
@@ -213,15 +239,34 @@ fun RecapStoryContent(
     // Vertical pull offset while swipe-down-to-dismiss is in progress.
     var swipeOffsetY by remember { mutableFloatStateOf(0f) }
     var swipeSpringJob by remember { mutableStateOf<Job?>(null) }
+    // KMK -->
+    var pageReady by remember { mutableStateOf(false) }
+    var backdropSettled by remember { mutableStateOf(true) }
+    val saveButtonAlpha by animateFloatAsState(
+        targetValue = if (pageReady) 1f else 0f,
+        animationSpec = tween(300),
+        label = "recapSaveButton",
+    )
+    // KMK <--
     val page = pages[pageIndex.coerceIn(0, pages.lastIndex)]
     val pausedState by rememberUpdatedState(paused)
 
     fun next() {
-        if (pageIndex < pages.lastIndex) pageIndex++
+        if (pageIndex < pages.lastIndex) {
+            // KMK -->
+            pageReady = false
+            // KMK <--
+            pageIndex++
+        }
     }
 
     fun previous() {
-        if (pageIndex > 0) pageIndex--
+        if (pageIndex > 0) {
+            // KMK -->
+            pageReady = false
+            // KMK <--
+            pageIndex--
+        }
     }
 
     LaunchedEffect(pageIndex) {
@@ -242,6 +287,24 @@ fun RecapStoryContent(
             lastFrame = now
         }
     }
+
+    // KMK -->
+    // Gate the download button on the page actually being settled: the transition,
+    // staggered entrance animations and backdrop image must all be done before a
+    // capture, which also avoids the PixelCopy failure this used to race with.
+    LaunchedEffect(pageIndex) {
+        pageReady = false
+        backdropSettled = !backdropPages.contains(page) ||
+            relevantMangaId(page, data.recap)?.let { data.mangaById[it] } == null
+        delay(pageSettleMs(page))
+        var waited = 0L
+        while (!backdropSettled && waited < 2_000L) {
+            delay(50L)
+            waited += 50L
+        }
+        pageReady = true
+    }
+    // KMK <--
 
     val context = LocalContext.current
 
@@ -311,16 +374,18 @@ fun RecapStoryContent(
     suspend fun capturePageBitmap(): Bitmap? = suspendCancellableCoroutine { cont ->
         val width = localView.width.coerceAtLeast(1)
         val height = localView.height.coerceAtLeast(1)
+        // KMK -->
         fun crop(src: Bitmap): Bitmap {
             val controlsHeightPx = statusTopPx + densityValue.run { 67.dp.roundToPx() }
-            val cropped = if (controlsHeightPx in 0 until src.height) {
+            // createBitmap may share src's buffer; recycling src here can invalidate
+            // the cropped bitmap before it is compressed into the saved image.
+            return if (controlsHeightPx in 0 until src.height) {
                 Bitmap.createBitmap(src, 0, controlsHeightPx, src.width, src.height - controlsHeightPx)
             } else {
                 src
             }
-            if (cropped !== src) src.recycle()
-            return cropped
         }
+        // KMK <--
         val full = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val request = PixelCopy.Request.Builder
             .ofWindow(localView)
@@ -331,11 +396,16 @@ fun RecapStoryContent(
             if (result.status == PixelCopy.SUCCESS) {
                 cont.resume(crop(result.bitmap ?: full))
             } else {
+                // KMK -->
+                "Recap".logcat(priority = LogPriority.WARN) { "Recap capture: PixelCopy failed with status ${result.status}" }
                 val fallback = runCatching {
                     val software = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     localView.draw(android.graphics.Canvas(software))
                     software
-                }.getOrNull()
+                }
+                    .onFailure { "Recap".logcat(priority = LogPriority.ERROR, throwable = it) { "Recap capture: software draw failed" } }
+                    .getOrNull()
+                // KMK <--
                 full.recycle()
                 cont.resume(fallback?.let { crop(it) })
             }
@@ -347,11 +417,19 @@ fun RecapStoryContent(
             // Capture with PixelCopy (handles hardware-accelerated cover bitmaps,
             // which software View.draw rejects on image-heavy pages), falling back
             // to a software draw. Crop away the progress/buttons overlay.
-            val bitmap = capturePageBitmap()
+            // KMK -->
+            var bitmap = capturePageBitmap()
             if (bitmap == null) {
+                "Recap".logcat(priority = LogPriority.WARN) { "Recap capture failed, retrying after a frame" }
+                withFrameMillis { it }
+                bitmap = capturePageBitmap()
+            }
+            if (bitmap == null) {
+                "Recap".logcat(priority = LogPriority.ERROR) { "Recap capture failed: null bitmap" }
                 Toast.makeText(context, failedMessage, Toast.LENGTH_SHORT).show()
                 return@launch
             }
+            // KMK <--
             val name = "recap_" +
                 data.recap.period.key().replace(":", "-").lowercase(Locale.ROOT) +
                 "_" + page.name.lowercase(Locale.ROOT)
@@ -360,7 +438,11 @@ fun RecapStoryContent(
                     ImageSaver(context).save(
                         Image.Cover(bitmap, name, Location.Pictures.create("Recap")),
                     )
-                }.isSuccess
+                }
+                    // KMK -->
+                    .onFailure { "Recap".logcat(priority = LogPriority.ERROR, throwable = it) { "Recap save failed for $name" } }
+                    // KMK <--
+                    .isSuccess
             }
             val message = if (saved) savedMessage else failedMessage
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -449,6 +531,9 @@ fun RecapStoryContent(
                                 seed = enrichedData.coverColors[targetRelevantId]
                                     ?.let { Color(it) }
                                     ?: seedColor,
+                                // KMK -->
+                                onSettled = { backdropSettled = true },
+                                // KMK <--
                             )
                         }
                         RecapPageContent(page = targetPage, data = enrichedData)
@@ -499,13 +584,23 @@ fun RecapStoryContent(
                         tint = foreground,
                     )
                 }
-                IconButton(onClick = { saveCurrentPage() }) {
-                    Icon(
-                        imageVector = Icons.Outlined.Download,
-                        contentDescription = stringResource(KMR.strings.recap_save_page),
-                        tint = foreground,
-                    )
+                // KMK -->
+                // Keep the slot so the close button doesn't jump, and fade the save
+                // button in only once the page has fully loaded in.
+                Box(modifier = Modifier.size(48.dp)) {
+                    IconButton(
+                        onClick = { saveCurrentPage() },
+                        modifier = Modifier.alpha(saveButtonAlpha),
+                        enabled = pageReady,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Download,
+                            contentDescription = stringResource(KMR.strings.recap_save_page),
+                            tint = foreground,
+                        )
+                    }
                 }
+                // KMK <--
             }
         }
     }
