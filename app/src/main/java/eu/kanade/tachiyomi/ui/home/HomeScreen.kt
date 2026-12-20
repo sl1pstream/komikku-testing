@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -298,8 +299,12 @@ object HomeScreen : Screen() {
                             }
                         }
                         if (useFloatingBar) {
+                            // KMK -->
+                            val barVisibility = remember { MutableTransitionState(bottomNavVisible) }
+                            barVisibility.targetState = bottomNavVisible
+                            // KMK <--
                             AnimatedVisibility(
-                                visible = bottomNavVisible,
+                                visibleState = barVisibility,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .onSizeChanged { barHeight.intValue = it.height },
@@ -578,8 +583,16 @@ object HomeScreen : Screen() {
                 ) {
                     tabs.forEachIndexed { index, tab ->
                         val selected = index == selectedIndex
+                        // KMK -->
+                        // Start at the remembered state so returning to the home screen
+                        // doesn't replay the expand/fade entrance for items that were
+                        // already visible (or hidden) before leaving it.
+                        val itemVisible = !collapsed || selected
+                        val itemVisibility = remember(tab) { MutableTransitionState(itemVisible) }
+                        itemVisibility.targetState = itemVisible
+                        // KMK <--
                         AnimatedVisibility(
-                            visible = !collapsed || selected,
+                            visibleState = itemVisibility,
                             modifier = if (selected) Modifier.weight(1f, fill = false) else Modifier,
                             enter = fadeIn(tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
                                 expandHorizontally(
@@ -691,8 +704,12 @@ object HomeScreen : Screen() {
                     tint = content,
                 )
             }
+            // KMK -->
+            val labelVisibility = remember { MutableTransitionState(showLabel) }
+            labelVisibility.targetState = showLabel
+            // KMK <--
             AnimatedVisibility(
-                visible = showLabel,
+                visibleState = labelVisibility,
                 enter = expandHorizontally(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
                     fadeIn(tween(durationMillis = 220, easing = FastOutSlowInEasing)),
                 exit = shrinkHorizontally(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
