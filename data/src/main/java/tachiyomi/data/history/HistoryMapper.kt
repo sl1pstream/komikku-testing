@@ -1,6 +1,8 @@
 package tachiyomi.data.history
 
 import tachiyomi.domain.history.model.History
+import tachiyomi.domain.history.model.HistoryEvent
+import tachiyomi.domain.history.model.HistoryEventKind
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.manga.model.MangaCover
 import java.util.Date
@@ -66,4 +68,31 @@ object HistoryMapper {
             lastModified = coverLastModified,
         ),
     )
+
+    // KMK -->
+    @Suppress("LongParameterList")
+    fun mapHistoryEvent(
+        id: Long,
+        chapterId: Long,
+        mangaId: Long,
+        readAt: Date,
+        milliseconds: Long,
+        pages: Long,
+        finished: Boolean,
+        kind: String,
+        chapterUploadAt: Long,
+        chapterNumber: Double,
+    ): HistoryEvent = HistoryEvent(
+        id = id,
+        chapterId = chapterId,
+        mangaId = mangaId,
+        readAt = readAt.time,
+        milliseconds = milliseconds,
+        pages = pages.toInt(),
+        finished = finished,
+        kind = runCatching { HistoryEventKind.valueOf(kind) }.getOrDefault(HistoryEventKind.READ),
+        chapterUploadAt = chapterUploadAt,
+        chapterNumber = chapterNumber,
+    )
+    // KMK <--
 }

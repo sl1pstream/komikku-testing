@@ -11,6 +11,18 @@ class GetManga(
     private val mangaRepository: MangaRepository,
 ) : MetadataSource.GetMangaId {
 
+    // KMK -->
+    suspend fun awaitAll(ids: List<Long>): List<Manga> {
+        if (ids.isEmpty()) return emptyList()
+        return try {
+            mangaRepository.getMangaByIds(ids)
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
+            emptyList()
+        }
+    }
+    // KMK <--
+
     suspend fun await(id: Long): Manga? {
         return try {
             mangaRepository.getMangaById(id)

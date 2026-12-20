@@ -238,6 +238,16 @@ class MangaCoverFetcher(
             if (sourceHeaders != null) {
                 headers(sourceHeaders)
             }
+
+            // KMK -->
+            // Some image CDNs (e.g. 3hentai's s*.3hentai.xyz) only serve covers to
+            // requests referred from the gallery page. The cover model carries that
+            // page URL; use it as Referer when the source does not set one itself.
+            val ogMangaUrl = mangaCover.ogMangaUrl
+            if (ogMangaUrl != null && sourceHeaders?.get("Referer") == null) {
+                header("Referer", ogMangaUrl)
+            }
+            // KMK <--
         }
 
         when {

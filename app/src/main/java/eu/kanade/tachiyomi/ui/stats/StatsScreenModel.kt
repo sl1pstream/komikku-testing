@@ -10,24 +10,32 @@ import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.ui.recap.buildRecapMangaData
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import tachiyomi.domain.history.interactor.GetHistoryEvents
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
+import tachiyomi.domain.history.service.ReadingRecapCalculator
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_HAS_UNREAD
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_NON_COMPLETED
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_NON_READ
 import tachiyomi.domain.manga.interactor.GetLibraryManga
+import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.GetReadMangaNotInLibraryView
+import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.model.Track
 import tachiyomi.source.local.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.time.LocalDate
+import java.time.ZoneId
 
 class StatsScreenModel(
     private val downloadManager: DownloadManager = Injekt.get(),
@@ -36,6 +44,11 @@ class StatsScreenModel(
     private val getTracks: GetTracks = Injekt.get(),
     private val preferences: LibraryPreferences = Injekt.get(),
     private val trackerManager: TrackerManager = Injekt.get(),
+    // KMK -->
+    private val getHistoryEvents: GetHistoryEvents = Injekt.get(),
+    private val getManga: GetManga = Injekt.get(),
+    private val sourceManager: SourceManager = Injekt.get(),
+    // KMK <--
     // SY -->
     private val getReadMangaNotInLibraryView: GetReadMangaNotInLibraryView = Injekt.get(),
     // SY <--
@@ -52,6 +65,10 @@ class StatsScreenModel(
         // SY -->
         _allRead.onEach { allRead ->
             mutableState.update { StatsScreenState.Loading }
+            // KMK -->
+            // Load reading events concurrently with the library/track queries below.
+            val readingEventsDeferred = screenModelScope.async { getHistoryEvents.await() }
+            // KMK <--
             val libraryManga = getLibraryManga.await() + if (allRead) {
                 getReadMangaNotInLibraryView.await()
             } else {
@@ -92,12 +109,30 @@ class StatsScreenModel(
                 trackerCount = loggedInTrackers.size,
             )
 
+            // KMK -->
+            val readingEvents = readingEventsDeferred.await()
+            val zone = ZoneId.systemDefault()
+            val (recapMangaInfos, _) = buildRecapMangaData(distinctLibraryManga, readingEvents, getManga, sourceManager)
+            val today = LocalDate.now(zone)
+            val statsRecap = ReadingRecapCalculator.calculateStats(readingEvents, recapMangaInfos, zone, today)
+            val recapMonth = statsRecap.monthRecap.takeIf { !it.isEmpty }
+            val recapYear = statsRecap.yearRecap.takeIf { !it.isEmpty }
+            val monthlySeries = statsRecap.monthlySeries
+            val dailySeries = statsRecap.dailySeries
+            // KMK <--
+
             mutableState.update {
                 StatsScreenState.Success(
                     overview = overviewStatData,
                     titles = titlesStatData,
                     chapters = chaptersStatData,
                     trackers = trackersStatData,
+                    // KMK -->
+                    monthRecap = recapMonth,
+                    yearRecap = recapYear,
+                    monthlySeries = monthlySeries,
+                    dailySeries = dailySeries,
+                    // KMK <--
                 )
             }
             // SY -->
@@ -124,12 +159,15 @@ class StatsScreenModel(
 
     private suspend fun getMangaTrackMap(libraryManga: List<LibraryManga>): Map<Long, List<Track>> {
         val loggedInTrackerIds = loggedInTrackers.map { it.id }.toHashSet()
+        // KMK -->
+        // One batch query instead of a sequential per-title track fetch: with a
+        // large library the loop dominated Statistics load time.
+        val tracksByMangaId = getTracks.await(libraryManga.map { it.id })
         return libraryManga.associate { manga ->
-            val tracks = getTracks.await(manga.id)
+            manga.id to tracksByMangaId[manga.id].orEmpty()
                 .fastFilter { it.trackerId in loggedInTrackerIds }
-
-            manga.id to tracks
         }
+        // KMK <--
     }
 
     private fun getScoredMangaTrackMap(mangaTrackMap: Map<Long, List<Track>>): Map<Long, List<Track>> {
