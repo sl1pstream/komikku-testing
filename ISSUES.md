@@ -136,6 +136,15 @@ Severity: **race** = only under a thread-timing window, **minor** = small user i
 - **Fix:** keep the running search's channel in a field and, when `search` reuses the previous results for the same query, drain that channel into them before it builds the new item map.
 - **Upstream:** mihon/main doesn't refetch here because it adds each result as soon as it arrives, so nothing is queued when the search is cancelled. But it pays for that by re-sorting the whole result map inside `update` in `SearchViewModel` for every result, which is exactly what causes the CPU storm and ANR described above.
 
+## Extension loading that throws leaves the source list, crash log and filtered global search waiting forever
+
+- **Severity:** minor (only when loading extensions throws, for example when `getInstalledPackages` throws `SecurityException` on a device that denies package visibility)
+- **Where:** `initExtensions` and `mapExtensionsOnceInitialized` in `app/src/main/java/eu/kanade/tachiyomi/extension/ExtensionManager.kt`, `AndroidSourceManager` init in `app/src/main/java/eu/kanade/tachiyomi/source/AndroidSourceManager.kt`, `getExtensionsInfo` in `app/src/main/java/eu/kanade/tachiyomi/util/CrashLogUtil.kt`, and `getSelectedSources` in `app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/globalsearch/SearchScreenModel.kt`.
+- **What happens:** `initExtensions` sets `isInitialized` to true only after `ExtensionLoader.loadExtensions` returns. If loading throws (for example on a device where `getInstalledPackages` throws `SecurityException`, which komikku-app/komikku#1954 works around), `isInitialized` stays false. Every collector of `installedExtensionsFlow` or `untrustedExtensionsFlow` then waits forever: `AndroidSourceManager` never emits, so the source list stays empty, `dumpLogs` hangs while creating a crash log, and global search never starts when its source filter is set to one extension.
+- **How to hit it:** have extension loading throw at startup (deny package visibility on a device where `getInstalledPackages` throws), then open the source list or create a crash log, or start a global search with the source filter set to an extension.
+- **Fix:** wait on a `CompletableDeferred` that is completed even when loading throws, as upstream `5fadea61e7` (Make the source manager surface suspend (#3869)) does.
+- **Upstream:** fixed by mihon `5fadea61e7` / SY `5bbbee4e07` (Make the source manager surface suspend (#3869)), not picked here.
+
 ## An extension's own `CancellationException` silently stops migration, merging, merged updates, MangaDex tracking and downloads
 
 - **Severity:** minor (needs an extension that throws a `CancellationException` itself, such as its own `withTimeout` firing)
