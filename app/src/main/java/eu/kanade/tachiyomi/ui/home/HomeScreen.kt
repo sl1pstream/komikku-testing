@@ -136,8 +136,8 @@ object HomeScreen : Screen() {
     private val showBottomNavEvent = Channel<Boolean>()
 
     // KMK -->
-    // Session-level: survives leaving the home screen for a page without the
-    // navbar and coming back, but resets on process death and on tab changes.
+    // Session-level: survives tab switches and leaving the home screen for a
+    // page without the navbar. Resets only on process death.
     private var floatingBarCollapsedState = mutableStateOf(false)
     // KMK <--
 
@@ -202,19 +202,7 @@ object HomeScreen : Screen() {
                 val collapseOnScrollEnabled = rememberUpdatedState(useFloatingBar && floatingNavBarCollapseOnScroll)
                 // KMK -->
                 var floatingBarCollapsed by floatingBarCollapsedState
-                // Tracks the tab this composition started on, so the reset effect below
-                // only fires for a real tab switch — not when the navigator is recreated
-                // after returning from a page that had no navbar.
-                val lastTabClass = remember { mutableStateOf(tabNavigator.current::class) }
                 // KMK <--
-                LaunchedEffect(tabNavigator.current::class) {
-                    // KMK -->
-                    if (lastTabClass.value != tabNavigator.current::class) {
-                        floatingBarCollapsed = false
-                    }
-                    lastTabClass.value = tabNavigator.current::class
-                    // KMK <--
-                }
                 val floatingScrollConnection = remember {
                     object : NestedScrollConnection {
                         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
