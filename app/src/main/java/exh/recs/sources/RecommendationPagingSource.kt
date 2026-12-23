@@ -12,11 +12,13 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate
 import exh.md.similar.MangaDexSimilarPagingSource
 import exh.source.MANGADEX_IDS
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.source.BaseSourcePagingSource
 import tachiyomi.data.source.NoResultsException
+import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
@@ -30,10 +32,9 @@ import uy.kohesive.injekt.injectLazy
  */
 abstract class RecommendationPagingSource(
     protected val manga: Manga,
-    // KMK -->
-    source: RecommendationSource = RecommendationSource(),
-    // KMK <--
-) : BaseSourcePagingSource(source) {
+    source: (suspend () -> Source)? = null,
+    networkToLocalManga: NetworkToLocalManga = Injekt.get(),
+) : BaseSourcePagingSource(source, networkToLocalManga) {
     // Display name
     abstract val name: String
 
@@ -117,7 +118,7 @@ abstract class TrackerRecommendationPagingSource(
     abstract suspend fun getRecsBySearch(search: String): List<SManga>
     abstract suspend fun getRecsById(id: String): List<SManga>
 
-    override suspend fun requestNextPage(currentPage: Int): MangasPage {
+    override suspend fun requestNextPage(source: Source?, currentPage: Int): MangasPage {
         val tracks = getTracks.await(manga.id)
 
         val recs = try {
@@ -148,7 +149,7 @@ class RecommendationSource(
     sourceManager: SourceManager = Injekt.get(),
 ) : Source {
     private val delegate by lazy {
-        sourceManager.get(id)
+        runBlocking { sourceManager.get(id) }
     }
 
     fun isMangaDexSource(): Boolean = id in MANGADEX_IDS

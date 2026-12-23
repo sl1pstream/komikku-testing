@@ -56,7 +56,7 @@ class SmartSearchScreenModelTest {
             sourceId = SOURCE_ID,
             config = SourcesScreen.SmartSearchConfig("Some title"),
             networkToLocalManga = mockk(),
-            sourceManager = mockk { every { getOrStub(SOURCE_ID) } returns source },
+            sourceManager = mockk { coEvery { getOrStub(SOURCE_ID) } returns source },
         )
 
         withTimeout(10.seconds) { model.state.first { it != null } } shouldBe

@@ -243,7 +243,7 @@ class SearchScreenModelTest {
             pinned.drop(1).map { "${it.id}" } + "not-an-id"
         val model = TestSearchScreenModel(sources, sourcePreferences(pinnedIds, disabledIds))
 
-        model.getEnabledSources().map { it.id } shouldBe sources
+        runBlocking { model.getEnabledSources() }.map { it.id } shouldBe sources
             .filter { "${it.id}" !in disabledIds }
             .sortedWith(compareBy({ !it.pinned }, { "${it.name.lowercase()} (${it.lang})" }))
             .map { it.id }
@@ -290,7 +290,7 @@ class SearchScreenModelTest {
         ),
     ) : SearchScreenModel(
         sourcePreferences = preferences,
-        sourceManager = mockk { every { getVisibleSources() } returns sources },
+        sourceManager = mockk { coEvery { getVisibleSources() } returns sources },
         extensionManager = mockk(),
         networkToLocalManga = mockk<NetworkToLocalManga> {
             coEvery { this@mockk(any<List<Manga>>(), any()) } answers { firstArg() }

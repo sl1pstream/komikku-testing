@@ -14,7 +14,6 @@ import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import eu.kanade.core.util.ifSourcesLoaded
 import eu.kanade.presentation.browse.MissingSourceScreen
 import eu.kanade.presentation.browse.SourceFeedOrderScreen
 import eu.kanade.presentation.browse.SourceFeedScreen
@@ -55,26 +54,26 @@ class SourceFeedScreen(val sourceId: Long) : Screen() {
 
     @Composable
     override fun Content() {
-        if (!ifSourcesLoaded()) {
-            LoadingScreen()
-            return
-        }
-
         val screenModel = rememberScreenModel { SourceFeedScreenModel(sourceId) }
         val state by screenModel.state.collectAsState()
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
 
-        // KMK -->
-        screenModel.source.let {
-            if (it is StubSource) {
-                MissingSourceScreen(
-                    source = it,
-                    navigateUp = navigator::pop,
-                )
-                return
-            }
+        val source = state.source
+        if (source == null) {
+            LoadingScreen()
+            return
         }
+
+        // KMK -->
+        if (source is StubSource) {
+            MissingSourceScreen(
+                source = source,
+                navigateUp = navigator::pop,
+            )
+            return
+        }
+        // KMK <--
 
         LaunchedEffect(navigator.lastItem) {
             // Reset filters & reload saved-searches when screen is navigated back to
@@ -86,8 +85,8 @@ class SourceFeedScreen(val sourceId: Long) : Screen() {
         val showingFeedOrderScreen = rememberSaveable { mutableStateOf(false) }
 
         val isHentaiEnabled: Boolean = Injekt.get<ExhPreferences>().isHentaiEnabled.get()
-        val isConfigurableSource = screenModel.source.anyIs<ConfigurableSource>() ||
-            (screenModel.source.isEhBasedSource() && isHentaiEnabled)
+        val isConfigurableSource = source.anyIs<ConfigurableSource>() ||
+            (source.isEhBasedSource() && isHentaiEnabled)
 
         val haptic = LocalHapticFeedback.current
 
@@ -111,14 +110,14 @@ class SourceFeedScreen(val sourceId: Long) : Screen() {
             } else {
                 // KMK <--
                 SourceFeedScreen(
-                    name = screenModel.source.name,
+                    name = source.name,
                     isLoading = state.isLoading,
                     items = state.items,
                     hasFilters = state.filters.isNotEmpty(),
                     onFabClick = screenModel::openFilterSheet,
-                    onClickBrowse = { onBrowseClick(navigator, screenModel.source) },
-                    onClickLatest = { onLatestClick(navigator, screenModel.source) },
-                    onClickSavedSearch = { onSavedSearchClick(navigator, screenModel.source, it) },
+                    onClickBrowse = { onBrowseClick(navigator, source) },
+                    onClickLatest = { onLatestClick(navigator, source) },
+                    onClickSavedSearch = { onSavedSearchClick(navigator, source, it) },
                     // KMK -->
                     // onClickDelete = screenModel::openDeleteFeed,
                     onLongClickFeed = screenModel::openActionsDialog,
@@ -132,14 +131,14 @@ class SourceFeedScreen(val sourceId: Long) : Screen() {
                             onMangaClick(navigator, manga)
                         }
                     },
-                    onClickSearch = { onSearchClick(navigator, screenModel.source, it) },
+                    onClickSearch = { onSearchClick(navigator, source, it) },
                     searchQuery = state.searchQuery,
                     onSearchQueryChange = screenModel::search,
                     getMangaState = { screenModel.getManga(initialManga = it) },
                     // KMK -->
                     navigateUp = { navigator.pop() },
                     onWebViewClick = {
-                        val source = screenModel.source as HttpSource
+                        val source = source as HttpSource
                         // An extension that fails to give its URL would crash the app
                         val url = source.baseUrlOrNull()
                         if (url != null) {
@@ -151,14 +150,14 @@ class SourceFeedScreen(val sourceId: Long) : Screen() {
                                 ),
                             )
                         }
-                    }.takeIf { screenModel.source is HttpSource },
+                    }.takeIf { source is HttpSource },
                     onToggleIncognito = screenModel::toggleIncognitoMode,
                     onSourceSettingClick = {
                         when {
-                            screenModel.source.isEhBasedSource() && isHentaiEnabled ->
+                            source.isEhBasedSource() && isHentaiEnabled ->
                                 navigator.push(SettingsEhScreen)
-                            screenModel.source.anyIs<ConfigurableSource>() ->
-                                navigator.push(SourcePreferencesScreen(screenModel.source.id))
+                            source.anyIs<ConfigurableSource>() ->
+                                navigator.push(SourcePreferencesScreen(source.id))
                             else -> {}
                         }
                     }.takeIf { isConfigurableSource },
@@ -258,7 +257,7 @@ class SourceFeedScreen(val sourceId: Long) : Screen() {
                     onSavedSearchPressDesc = stringResource(KMR.strings.saved_searches_add_feed),
                     shouldShowSavingButton = false,
                     // KMK <--
-                    openMangaDexRandom = if (screenModel.sourceIsMangaDex) {
+                    openMangaDexRandom = if (state.sourceIsMangaDex) {
                         {
                             screenModel.onMangaDexRandom {
                                 // KMK -->
@@ -275,7 +274,7 @@ class SourceFeedScreen(val sourceId: Long) : Screen() {
                     } else {
                         null
                     },
-                    openMangaDexFollows = if (screenModel.sourceIsMangaDex) {
+                    openMangaDexFollows = if (state.sourceIsMangaDex) {
                         {
                             // KMK -->
                             // navigator.replace(MangaDexFollowsScreen(sourceId))

@@ -6,7 +6,6 @@ import eu.kanade.tachiyomi.ui.setting.track.BaseOAuthLoginActivity
 import exh.log.xLogE
 import exh.md.utils.MdUtil
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.first
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.source.service.SourceManager
 import uy.kohesive.injekt.Injekt
@@ -19,7 +18,6 @@ class MangaDexLoginActivity : BaseOAuthLoginActivity() {
         if (code != null) {
             lifecycleScope.launchIO {
                 val sourceManager = Injekt.get<SourceManager>()
-                sourceManager.isInitialized.first { it }
                 // KMK -->
                 // Nothing caught a failure here, such as an Error from the extension's headers (TODO(), a class
                 // missing from the app), which crashed the app
@@ -39,7 +37,6 @@ class MangaDexLoginActivity : BaseOAuthLoginActivity() {
         } else {
             lifecycleScope.launchIO {
                 val sourceManager = Injekt.get<SourceManager>()
-                sourceManager.isInitialized.first { it }
                 // KMK -->
                 try {
                     // KMK <--

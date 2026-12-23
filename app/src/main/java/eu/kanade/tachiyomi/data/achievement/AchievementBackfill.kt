@@ -71,7 +71,9 @@ class AchievementBackfill(
                     manager.syncDownloads(total.toLong())
                 }
                 step("sources") {
-                    manager.syncSources(extensionManager.installedExtensionsFlow.value.size.toLong())
+                    // KMK -->
+                    manager.syncSources(extensionManager.getInstalledExtensions().size.toLong())
+                    // KMK <--
                 }
                 step("merges") {
                     manager.syncMerged(mergeRepository.getMergedManga().isNotEmpty())

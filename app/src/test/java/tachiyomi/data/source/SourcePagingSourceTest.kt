@@ -34,8 +34,8 @@ class SourcePagingSourceTest {
     fun `an Error from the extension is the page's error instead of a crash`() = runBlocking<Unit> {
         // Like an extension calling TODO() in getPopularManga
         val error = NotImplementedError("popular manga")
-        val pagingSource = object : BaseSourcePagingSource(source = mockk<Source>(), networkToLocalManga = mockk()) {
-            override suspend fun requestNextPage(currentPage: Int): MangasPage = throw error
+        val pagingSource = object : BaseSourcePagingSource(source = { mockk<Source>() }, networkToLocalManga = mockk()) {
+            override suspend fun requestNextPage(source: Source?, currentPage: Int): MangasPage = throw error
         }
 
         val result = pagingSource.load(

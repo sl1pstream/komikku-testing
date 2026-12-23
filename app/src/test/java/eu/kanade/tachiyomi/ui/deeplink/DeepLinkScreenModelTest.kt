@@ -77,7 +77,7 @@ class DeepLinkScreenModelTest {
             }
             val model = DeepLinkScreenModel(
                 query = "https://source.example/manga/1",
-                sourceManager = mockk { every { getAll() } returns listOf(source) },
+                sourceManager = mockk { coEvery { getAll() } returns listOf(source) },
                 networkToLocalManga = mockk(),
                 getChapterByUrlAndMangaId = mockk(),
                 updateMangaFromRemote = mockk(),
@@ -98,7 +98,7 @@ class DeepLinkScreenModelTest {
         }
         val model = DeepLinkScreenModel(
             query = "https://source.example/manga/1",
-            sourceManager = mockk { every { getAll() } returns listOf(source) },
+            sourceManager = mockk { coEvery { getAll() } returns listOf(source) },
             networkToLocalManga = mockk(),
             getChapterByUrlAndMangaId = mockk(),
             updateMangaFromRemote = mockk(),
@@ -133,7 +133,7 @@ class DeepLinkScreenModelTest {
         val model = ScreenModelStore.getOrPut(holder, null) {
             DeepLinkScreenModel(
                 query = "https://source.example/manga/1",
-                sourceManager = mockk { every { getAll() } returns listOf(source) },
+                sourceManager = mockk { coEvery { getAll() } returns listOf(source) },
                 networkToLocalManga = mockk(),
                 getChapterByUrlAndMangaId = mockk(),
                 updateMangaFromRemote = mockk(),
@@ -192,7 +192,7 @@ class DeepLinkScreenModelTest {
                 }
                 val model = DeepLinkScreenModel(
                     query = "https://source.example/chapter/1",
-                    sourceManager = mockk { every { getAll() } returns listOf(source) },
+                    sourceManager = mockk { coEvery { getAll() } returns listOf(source) },
                     networkToLocalManga = mockk<NetworkToLocalManga> {
                         coEvery { this@mockk(any<Manga>()) } returns manga
                     },

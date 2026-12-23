@@ -30,7 +30,6 @@ import exh.GalleryAddEvent
 import exh.GalleryAdder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import tachiyomi.core.common.Constants
@@ -114,7 +113,6 @@ class InterceptActivity : BaseActivity() {
         if (Intent.ACTION_VIEW == intent.action) {
             lifecycleScope.launchIO {
                 // wait for sources to load
-                Injekt.get<SourceManager>().isInitialized.first { it }
                 loadGallery(intent.dataString!!)
             }
         }

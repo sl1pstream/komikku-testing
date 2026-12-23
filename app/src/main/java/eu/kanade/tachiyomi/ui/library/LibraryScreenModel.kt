@@ -498,7 +498,7 @@ class LibraryScreenModel(
         }
 
         // SY -->
-        val filterFnLewd: (LibraryItem) -> Boolean = {
+        val filterFnLewd: suspend (LibraryItem) -> Boolean = {
             applyFilter(filterLewd) { it.libraryManga.manga.isLewd() }
         }
         // SY <--
@@ -551,7 +551,7 @@ class LibraryScreenModel(
         }
     }
 
-    private fun List<LibraryItem>.applyGrouping(
+    private suspend fun List<LibraryItem>.applyGrouping(
         categories: List<Category>,
         // KMK -->
         groupType: Int,
@@ -1553,13 +1553,13 @@ class LibraryScreenModel(
     }
 
     // SY -->
-    private fun List<LibraryItem>.getGroupedMangaItems(
+    private suspend fun List<LibraryItem>.getGroupedMangaItems(
         groupType: Int,
     ): Map<Category, List</* LibraryItem */ Long>> {
         val context = preferences.context
         return when (groupType) {
             LibraryGroup.BY_TRACK_STATUS -> {
-                val tracks = runBlocking { getTracks.await() }.groupBy { it.mangaId }
+                val tracks = getTracks.await().groupBy { it.mangaId }
                 // KMK -->
                 val groupCache = mutableMapOf</* Track.status */ Int, MutableList</* LibraryItem */ Long>>()
                 forEach { item ->
