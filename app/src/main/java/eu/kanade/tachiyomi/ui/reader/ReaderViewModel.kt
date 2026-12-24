@@ -959,6 +959,12 @@ class ReaderViewModel @JvmOverloads constructor(
             val chapterId = readerChapter.chapter.id!!
             val endTime = Date()
             val sessionReadDuration = chapterReadStartTime?.let { endTime.time - it } ?: 0
+            // KMK -->
+            // Capture before the history write suspends; onResume can reset this flag while
+            // the pause save is waiting for the database.
+            val finished = finishedChapterInSession
+            finishedChapterInSession = false
+            // KMK <--
             chapterReadStartTime = null
 
             upsertHistory.await(HistoryUpdate(chapterId, endTime, sessionReadDuration))
@@ -967,8 +973,6 @@ class ReaderViewModel @JvmOverloads constructor(
             // Record this session append-only for Statistics/Recap. Instant open-and-close
             // sessions that never reached the last page are skipped so they cannot inflate
             // chapter counts; their (zero) time is not worth storing either way.
-            val finished = finishedChapterInSession
-            finishedChapterInSession = false
             if (sessionReadDuration > 0 || finished) {
                 upsertHistoryEvent.await(
                     HistoryEvent(
