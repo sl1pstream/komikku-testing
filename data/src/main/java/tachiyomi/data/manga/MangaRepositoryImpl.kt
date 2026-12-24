@@ -26,8 +26,18 @@ class MangaRepositoryImpl(
     // KMK -->
     override suspend fun getMangaByIds(ids: List<Long>): List<Manga> {
         if (ids.isEmpty()) return emptyList()
-        return handler.awaitList { mangasQueries.getMangaByIds(ids, MangaMapper::mapManga) }
+        // KMK -->
+        return ids.chunked(BULK_QUERY_ID_CHUNK_SIZE).flatMap { chunk ->
+            handler.awaitList { mangasQueries.getMangaByIds(chunk, MangaMapper::mapManga) }
+        }
+        // KMK <--
     }
+
+    // KMK -->
+    private companion object {
+        const val BULK_QUERY_ID_CHUNK_SIZE = 800
+    }
+    // KMK <--
     // KMK <--
 
     override suspend fun getMangaByIdAsFlow(id: Long): Flow<Manga> {
