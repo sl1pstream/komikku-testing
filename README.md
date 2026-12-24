@@ -15,9 +15,9 @@ single installable APK, so they can be tested together before any of them is mer
 
 | Item | Value |
 | --- | --- |
-| Latest merge | `30810c3de7` — *Merge branch 'feat/reading-recap' into integration/search-trackers* (adds schema migration `53.sqm` for legacy history backfill). Previous: `deabe3f739` — *Merge branch 'feat/achievements' into integration/search-trackers* (skips achievement progress in incognito mode); `14d1f07cfb` — *Merge branch 'feat/floating-navbar' into integration/search-trackers* |
+| Latest merge | `7efd40510f` — *Merge branch 'fix/sync-include-all-favorites' into integration/search-trackers* (unions trusted-extension state in merged preferences). Previous: `30810c3de7` — *Merge branch 'feat/reading-recap' into integration/search-trackers* (adds schema migration `53.sqm` for legacy history backfill); `deabe3f739` — *Merge branch 'feat/achievements' into integration/search-trackers* (skips achievement progress in incognito mode) |
 | Local additions | None on this branch beyond the README: every fork change lives on a feature/fix branch; no integration-only code commits are kept |
-| Branch state | All 16 local `feat/*` and `fix/*` branches merged on top of `master` (`1cda457c90`), plus follow-up fixes on `feat/achievements` and `feat/reading-recap`; newest integration commits are local only, not pushed. Pre-rebuild state saved as `backup/pre-clean-integration-1cda457c90`; pre-rebase branch tips saved as `backup/pre-rebase8-*` |
+| Branch state | All 16 local `feat/*` and `fix/*` branches merged on top of `master` (`1cda457c90`), plus follow-up fixes on `feat/achievements`, `feat/reading-recap` and `fix/sync-include-all-favorites`; newest integration commits are local only, not pushed. Pre-rebuild state saved as `backup/pre-clean-integration-1cda457c90`; pre-rebase branch tips saved as `backup/pre-rebase8-*` |
 | Base | `master` at `1cda457c90`, level with upstream `komikku-app/komikku`: three new upstream commits — `#2113` (close unattended AI pull requests automatically), `#2114` (reset library times stamped before migration 48) and `#2115` (clear the library time on entries outside the library in migration 49) |
 | Branches | All local `feat/*` and `fix/*` branches are merged (16 total); `backup/*` and remote-only branches excluded |
 | Search | Upstream global-search fixes are in `master`; the fork's `fix/global-search-resilience` adds a 30 s per-source deadline that starts once the request gets an IO slot, a 100-result cap, no database writes for a cancelled search, and a localized timeout message. Upstream's `catch (Throwable)` still applies |
@@ -42,7 +42,7 @@ branch and update this section if it drifts.
 | --- | --- |
 | `master` | Fork's master, synced with upstream (now at `1cda457c90`). **Includes upstream global-search fixes** plus the three new `komikku-app/komikku` commits `#2113`–`#2115` |
 | `fix/global-search-resilience` | Fork's own search fix: per-source 30 s timeout that starts once the request gets an IO slot, a 100-result-per-source cap, no database writes for a cancelled search, and a localized message when a source times out |
-| `fix/sync-include-all-favorites` | Preserve extension stores, feeds and trusted-extension state in sync merge; the old query-widen was dropped in favour of upstream's insert trigger |
+| `fix/sync-include-all-favorites` | Preserve extension stores, feeds and trusted-extension state in sync merge; when both sides have trusted extensions, the merged list is the union of both; the old query-widen was dropped in favour of upstream's insert trigger |
 | `fix/backup-restore` | Tolerate missing fields in SY merged-entry records when restoring backups |
 | `fix/aboutlibraries-release-test` | Include `releaseTest` in AboutLibraries collection |
 | `feat/rich-share-cards` | Rich image share cards for manga |
