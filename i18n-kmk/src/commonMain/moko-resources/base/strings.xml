@@ -244,4 +244,5 @@
     <string name="pref_discord_show_download_button_summary">Displays a button to download the app</string>
     <string name="pref_discord_show_discord_button">Show Discord Button</string>
     <string name="pref_discord_show_discord_button_summary">Displays a button to join the Discord server</string>
+    <string name="ext_installer_busy_for_uninstall">An extension install is already in progress. Try uninstalling again after it finishes.</string>
 </resources>
