@@ -137,8 +137,9 @@ abstract class BaseTracker(
 
     override suspend fun setRemoteScore(track: Track, scoreString: String) {
         track.score = indexToScore(getScoreList().indexOf(scoreString))
-        updateRemote(track)
-        achievementManager.onTrackScored()
+        // KMK -->
+        if (updateRemote(track)) achievementManager.onTrackScored()
+        // KMK <--
     }
 
     override suspend fun setRemoteStartDate(track: Track, epochMillis: Long) {

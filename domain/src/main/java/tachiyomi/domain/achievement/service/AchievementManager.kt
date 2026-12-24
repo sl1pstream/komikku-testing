@@ -184,7 +184,11 @@ class AchievementManager(
     @Synchronized
     fun syncMangaFinished(completed: List<Pair<Long, Long>>) {
         if (!prefs.achievementsEnabled().get()) return
-        val distinct = completed.distinctBy { it.first }
+        // KMK -->
+        val distinct = completed
+            .groupBy { it.first }
+            .map { (mangaId, rows) -> mangaId to rows.maxOf { it.second } }
+        // KMK <--
         // Tracker status is the authority for this counter, so the import replaces what earlier
         // versions recorded instead of adding to it: read-to-end reports used to inflate the
         // count, and those claims must not survive either.
