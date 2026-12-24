@@ -15,7 +15,7 @@ single installable APK, so they can be tested together before any of them is mer
 
 | Item | Value |
 | --- | --- |
-| Latest merge | `7efd40510f` — *Merge branch 'fix/sync-include-all-favorites' into integration/search-trackers* (unions trusted-extension state in merged preferences). Previous: `30810c3de7` — *Merge branch 'feat/reading-recap' into integration/search-trackers* (adds schema migration `53.sqm` for legacy history backfill); `deabe3f739` — *Merge branch 'feat/achievements' into integration/search-trackers* (skips achievement progress in incognito mode) |
+| Latest merge | `89e891196c` — *Merge branch 'feat/reading-recap' into integration/search-trackers* (chunks bulk manga and track ID queries to stay under the SQLite bind limit). Previous: `7efd40510f` — *Merge branch 'fix/sync-include-all-favorites' into integration/search-trackers* (unions trusted-extension state in merged preferences); `30810c3de7` — *Merge branch 'feat/reading-recap' into integration/search-trackers* (adds schema migration `53.sqm` for legacy history backfill); `deabe3f739` — *Merge branch 'feat/achievements' into integration/search-trackers* (skips achievement progress in incognito mode) |
 | Local additions | None on this branch beyond the README: every fork change lives on a feature/fix branch; no integration-only code commits are kept |
 | Branch state | All 16 local `feat/*` and `fix/*` branches merged on top of `master` (`1cda457c90`), plus follow-up fixes on `feat/achievements`, `feat/reading-recap` and `fix/sync-include-all-favorites`; newest integration commits are local only, not pushed. Pre-rebuild state saved as `backup/pre-clean-integration-1cda457c90`; pre-rebase branch tips saved as `backup/pre-rebase8-*` |
 | Base | `master` at `1cda457c90`, level with upstream `komikku-app/komikku`: three new upstream commits — `#2113` (close unattended AI pull requests automatically), `#2114` (reset library times stamped before migration 48) and `#2115` (clear the library time on entries outside the library in migration 49) |
@@ -29,7 +29,7 @@ single installable APK, so they can be tested together before any of them is mer
 | Covers | Custom covers are mirrored into the storage location's `covers` folder next to `downloads`, so they survive a reinstall or backup restore; covers already in the cache are migrated on the first start |
 | Shizuku uninstall | Silent extension uninstalls when Shizuku is the selected installer; shows a "Shizuku is not running" toast instead when the service is stopped |
 | Custom range downloads | Manga screen Download menu gains a "Custom range" action (port from Yokai/TachiyomiJ2K) |
-| Recap | Monthly/yearly reading Recap stories plus a Statistics shelf, 12-month bar chart and activity heatmap, backed by append-only per-session reading events (migrations `50.sqm`, `51.sqm` and `53.sqm`). Legacy history is seeded during the schema upgrade so an early reader session cannot block the first-use backfill. Pages fade the download button in only once fully loaded; capture is retried/logged, slides last longer, and saves use unique names to avoid MediaStore permission errors |
+| Recap | Monthly/yearly reading Recap stories plus a Statistics shelf, 12-month bar chart and activity heatmap, backed by append-only per-session reading events (migrations `50.sqm`, `51.sqm` and `53.sqm`). Legacy history is seeded during the schema upgrade so an early reader session cannot block the first-use backfill. Pages fade the download button in only once fully loaded; capture is retried/logged, slides last longer, and saves use unique names to avoid MediaStore permission errors. Bulk manga and track ID lookups are chunked to stay under the SQLite bind limit |
 | Migrations | `49.sqm` = upstream `favorite_modified_at` insert trigger/backfill; `50.sqm` + `51.sqm` = Recap `history_event`; `52.sqm` = Comick/Houri tracker ID migration (moved from `feat/comick-tracker`'s `50.sqm` because Recap occupied 50/51); `53.sqm` = Recap legacy history backfill during the schema upgrade |
 | Build | `releaseTest` APKs to be built and signed from this branch after this rebuild |
 
@@ -55,7 +55,7 @@ branch and update this section if it drifts.
 | `feat/covers-in-storage-dir` | Custom covers stored in the storage location (`covers/`) and hydrated back into the cache on display |
 | `feat/shizuku-uninstall` | Silent extension uninstalls via Shizuku (port from Kahon) |
 | `feat/download-custom-range` | Custom chapter range downloading from the manga screen Download menu (port from Yokai/TachiyomiJ2K) |
-| `feat/reading-recap` | Reading Recap stories + Statistics charts/backfill events (`50.sqm`, `51.sqm` and `53.sqm`) |
+| `feat/reading-recap` | Reading Recap stories + Statistics charts/backfill events (`50.sqm`, `51.sqm` and `53.sqm`); chunks bulk manga/track ID queries to stay under the SQLite bind limit |
 
 Conceptually the branch is just:
 
