@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
+import eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
@@ -423,8 +424,23 @@ abstract class SyncService(
                     remotePreference
                 }
                 else -> {
-                    logcat(LogPriority.DEBUG, logTag) { "Both remote and local have keys. Skipping: $key" }
-                    null
+                    // KMK -->
+                    if (key == TRUSTED_EXTENSIONS_KEY) {
+                        val localTrust = localPreference?.value as? StringSetPreferenceValue
+                        val remoteTrust = remotePreference?.value as? StringSetPreferenceValue
+                        if (localTrust != null && remoteTrust != null) {
+                            BackupPreference(
+                                key,
+                                StringSetPreferenceValue(localTrust.value + remoteTrust.value),
+                            )
+                        } else {
+                            null
+                        }
+                    } else {
+                        logcat(LogPriority.DEBUG, logTag) { "Both remote and local have keys. Skipping: $key" }
+                        null
+                    }
+                    // KMK <--
                 }
             }
         }
@@ -435,6 +451,12 @@ abstract class SyncService(
 
         return mergedPreferences
     }
+
+    // KMK -->
+    private companion object {
+        const val TRUSTED_EXTENSIONS_KEY = "__APP_STATE_trusted_extensions"
+    }
+    // KMK <--
 
     private fun mergeSourcePreferencesLists(
         localPreferences: List<BackupSourcePreferences>?,

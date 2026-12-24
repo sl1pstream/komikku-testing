@@ -184,5 +184,6 @@ class SyncServiceMergeTest {
 
         merged.backup!!.backupFeeds.map { it.source } shouldContainExactly listOf(1L, 2L)
     }
+
     // KMK <--
 }
