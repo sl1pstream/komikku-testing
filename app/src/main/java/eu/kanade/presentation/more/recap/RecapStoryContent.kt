@@ -1,9 +1,14 @@
 package eu.kanade.presentation.more.recap
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.os.Build
 import android.view.PixelCopy
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -457,6 +462,13 @@ fun RecapStoryContent(
         }
     }
 
+    // KMK -->
+    val savePermissionRequester = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { granted -> if (granted) saveCurrentPage() },
+    )
+    // KMK <--
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -597,7 +609,21 @@ fun RecapStoryContent(
                 // button in only once the page has fully loaded in.
                 Box(modifier = Modifier.size(48.dp)) {
                     IconButton(
-                        onClick = { saveCurrentPage() },
+                        onClick = {
+                            // KMK -->
+                            if (
+                                Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                                context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                                PackageManager.PERMISSION_DENIED
+                            ) {
+                                savePermissionRequester.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                            } else {
+                                // KMK <--
+                                saveCurrentPage()
+                                // KMK -->
+                            }
+                            // KMK <--
+                        },
                         modifier = Modifier.alpha(saveButtonAlpha),
                         enabled = pageReady,
                     ) {
