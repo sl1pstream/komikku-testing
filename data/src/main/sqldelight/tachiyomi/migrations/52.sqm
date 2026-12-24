@@ -1,0 +1,10 @@
+-- KMK -->
+-- Seed legacy reading history during the schema upgrade, before a new reader session can
+-- create history_event rows and prevent the first-use backfill from running.
+INSERT INTO history_event(chapter_id, manga_id, read_at, milliseconds, pages, finished, kind, chapter_upload_at, chapter_number)
+SELECT H.chapter_id, C.manga_id, H.last_read, H.time_read, 0, C.read, 'BACKFILL', C.date_upload, C.chapter_number
+FROM history H
+JOIN chapters C ON C._id = H.chapter_id
+WHERE H.last_read > 0
+  AND NOT EXISTS (SELECT 1 FROM history_event);
+-- KMK <--
