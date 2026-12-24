@@ -534,4 +534,5 @@
     <!-- KMK -> -->
     <string name="tracker_status_considering">Considering</string>
     <!-- KMK <- -->
+    <string name="ext_installer_busy_for_uninstall">An extension install is already in progress. Try uninstalling again after it finishes.</string>
 </resources>

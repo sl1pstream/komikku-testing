@@ -177,7 +177,10 @@ class ShizukuInstaller(private val service: Service) : Installer(service) {
                 Intent(ACTION_UNINSTALL_RESULT).setPackage(BuildConfig.APPLICATION_ID),
                 PendingIntent.FLAG_MUTABLE,
             )
-            shellInterface?.uninstall(pkgName, statusIntent.intentSender)
+            // KMK -->
+            val shell = shellInterface ?: throw IllegalStateException("Shell interface is not available")
+            shell.uninstall(pkgName, statusIntent.intentSender)
+            // KMK <--
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Failed to uninstall $pkgName" }
             if (--pendingUninstallCount == 0) {
