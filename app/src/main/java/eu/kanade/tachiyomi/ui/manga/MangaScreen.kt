@@ -178,6 +178,27 @@ class MangaScreen(
         val successState = state as MangaScreenModel.State.Success
 
         // KMK -->
+        fun downloadShareCard() {
+            scope.launchIO {
+                val showScore = Injekt.get<ShareCardPreferences>().showScore().get()
+                val score = if (showScore) screenModel.getTopTrackerScore() else null
+                runCatching {
+                    downloadMangaCard(context, successState, score, appAccentColor, appSurfaceColor, appTextColor)
+                }
+                    .onFailure {
+                        xLogE("Failed to save manga card", it)
+                        withUIContext {
+                            context.toast(context.stringResource(KMR.strings.share_card_error))
+                        }
+                    }
+            }
+        }
+
+        val saveShareCardPermissionRequester = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission(),
+            onResult = { granted -> if (granted) downloadShareCard() },
+        )
+
         val bulkFavoriteScreenModel = rememberScreenModel { BulkFavoriteScreenModel() }
         val bulkFavoriteState by bulkFavoriteScreenModel.state.collectAsState()
 
@@ -390,18 +411,13 @@ class MangaScreen(
                 }
             },
             onDownloadCardClicked = {
-                scope.launchIO {
-                    val showScore = Injekt.get<ShareCardPreferences>().showScore().get()
-                    val score = if (showScore) screenModel.getTopTrackerScore() else null
-                    runCatching {
-                        downloadMangaCard(context, successState, score, appAccentColor, appSurfaceColor, appTextColor)
-                    }
-                        .onFailure {
-                            xLogE("Failed to save manga card", it)
-                            withUIContext {
-                                context.toast(context.stringResource(KMR.strings.share_card_error))
-                            }
-                        }
+                if (
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                    context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_DENIED
+                ) {
+                    saveShareCardPermissionRequester.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                } else {
+                    downloadShareCard()
                 }
             },
             // KMK <--
