@@ -889,7 +889,9 @@ class ReaderViewModel @JvmOverloads constructor(
         val wasRead = readerChapter.chapter.read
         readerChapter.chapter.read = true
         if (!wasRead) {
-            achievementHandler.onChapterRead()
+            // KMK -->
+            achievementHandler.onChapterRead(incognito = incognitoMode)
+            // KMK <--
         }
         // SY -->
         if (manga?.isEhBasedManga() == true) {
