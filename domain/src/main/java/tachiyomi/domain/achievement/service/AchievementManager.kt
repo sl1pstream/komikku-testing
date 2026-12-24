@@ -172,7 +172,10 @@ class AchievementManager(
     @Synchronized
     fun syncOrganicChapters(count: Long) {
         if (!prefs.achievementsEnabled().get()) return
-        prefs.setOrganicChaptersRead(count)
+        // KMK -->
+        val current = prefs.organicChaptersRead().get().coerceAtLeast(0L)
+        prefs.setOrganicChaptersRead(maxOf(current, count.coerceAtLeast(0L)))
+        // KMK <--
         val unlocked = mutableListOf<String>()
         checkOrganicThresholds(prefs.organicChaptersRead().get(), unlocked)
         notifyIfNeeded(unlocked)
