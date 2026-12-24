@@ -18,9 +18,11 @@ import eu.kanade.tachiyomi.extension.installer.ShizukuInstaller
 import eu.kanade.tachiyomi.extension.util.ExtensionInstaller.Companion.EXTRA_DOWNLOAD_ID
 import eu.kanade.tachiyomi.util.system.getSerializableExtraCompat
 import eu.kanade.tachiyomi.util.system.notificationBuilder
+import eu.kanade.tachiyomi.util.system.toast
 import exh.log.xLogE
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 
 /**
  * Foreground service that stages and installs extension APKs via [PackageInstallerInstaller] or
@@ -58,8 +60,17 @@ class ExtensionInstallService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // KMK -->
         intent?.getStringExtra(EXTRA_UNINSTALL_PACKAGE_NAME)?.let { pkgName ->
-            installer = installer ?: ShizukuInstaller(this)
-            (installer as? ShizukuInstaller)?.uninstallApk(pkgName)
+            when (val currentInstaller = installer) {
+                null -> ShizukuInstaller(this).also {
+                    installer = it
+                    it.uninstallApk(pkgName)
+                }
+                is ShizukuInstaller -> currentInstaller.uninstallApk(pkgName)
+                else -> {
+                    toast(KMR.strings.ext_installer_busy_for_uninstall)
+                    xLogE("Cannot uninstall $pkgName while ${currentInstaller::class.simpleName} is active")
+                }
+            }
             return START_NOT_STICKY
         }
         // KMK <--
