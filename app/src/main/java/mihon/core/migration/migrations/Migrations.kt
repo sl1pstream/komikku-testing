@@ -59,6 +59,7 @@ val migrations: List<Migration>
         SyncPrefKeyMigration(),
         ChapterUrlHashMigration(),
         DiscordAccountsPrivateKeyMigration(),
+        ComickTrackerIdMigration(),
         // KMK <--
         InstallationIdMigration(),
     )
