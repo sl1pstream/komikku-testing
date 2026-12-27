@@ -102,7 +102,7 @@ internal suspend fun buildRecapMangaData(
     // otherwise resolve a null source and fail authenticated sources (Komga)
     // while library/cached covers keep working. Wait (bounded) for readiness.
     withTimeoutOrNull(10_000) {
-        sourceManager.isInitialized.first { it }
+        sourceManager.sources.first()
     }
     val mangaById = libraryManga.associate { it.manga.id to it.manga }.toMutableMap()
     val infos = libraryManga.associate { entry ->

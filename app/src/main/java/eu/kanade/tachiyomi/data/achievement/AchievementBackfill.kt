@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
@@ -71,7 +72,7 @@ class AchievementBackfill(
                     manager.syncDownloads(total.toLong())
                 }
                 step("sources") {
-                    manager.syncSources(extensionManager.installedExtensionsFlow.value.size.toLong())
+                    manager.syncSources(extensionManager.installedExtensionsFlow.first().size.toLong())
                 }
                 step("merges") {
                     manager.syncMerged(mergeRepository.getMergedManga().isNotEmpty())

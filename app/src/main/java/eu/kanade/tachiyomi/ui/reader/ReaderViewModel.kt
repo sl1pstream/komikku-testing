@@ -29,6 +29,7 @@ import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.saver.Location
 import eu.kanade.tachiyomi.data.sync.SyncDataJob
 import eu.kanade.tachiyomi.source.Source
+import eu.kanade.tachiyomi.source.isNsfw
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.MetadataSource
@@ -373,6 +374,17 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     var incognitoMode: Boolean = false
+    // KMK -->
+    /** For Discord Rich Presence: the manga's id and whether its source is NSFW, see [isNsfw]. */
+    @Volatile
+    private var discordNsfw: Pair<Long, Boolean>? = null
+
+    /**
+     * Whether Discord Rich Presence must hide [mangaId]. Worked out when the manga is loaded, because [isNsfw] can
+     * wait on the database and the reader builds its Discord data on the main thread. True until it's known.
+     */
+    fun isNsfwForDiscord(mangaId: Long): Boolean = discordNsfw?.takeIf { it.first == mangaId }?.second ?: true
+    // KMK <--
     private val downloadAheadAmount = downloadPreferences.autoDownloadWhileReading.get()
 
     init {
@@ -450,6 +462,10 @@ class ReaderViewModel @JvmOverloads constructor(
                 if (manga != null) {
                     // SY -->
                     val source = sourceManager.getOrStub(manga.source)
+                    // KMK -->
+                    // Before the manga is published, so the reader never pairs it with another manga's flag
+                    discordNsfw = manga.id to source.isNsfw(manga.id)
+                    // KMK <--
                     incognitoMode = getIncognitoState.await(manga.source)
                     val metadataSource = source.getMainSource<MetadataSource<*, *>>()
                     val metadata = if (metadataSource != null) {
