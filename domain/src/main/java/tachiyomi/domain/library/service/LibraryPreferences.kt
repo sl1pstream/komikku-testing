@@ -136,6 +136,11 @@ class LibraryPreferences(
     val filterCategoriesInclude: Preference<Set<String>> = preferenceStore.getStringSet(FILTER_LIBRARY_CATEGORIES_INCLUDE_PREF_KEY, emptySet())
 
     val filterCategoriesExclude: Preference<Set<String>> = preferenceStore.getStringSet(FILTER_LIBRARY_CATEGORIES_EXCLUDE_PREF_KEY, emptySet())
+
+    val filterMerged: Preference<TriState> = preferenceStore.getEnum(
+        "pref_filter_library_merged",
+        TriState.DISABLED,
+    )
     // KMK <--
 
     fun filterTracking(id: Int): Preference<TriState> = preferenceStore.getEnum(

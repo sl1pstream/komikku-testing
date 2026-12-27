@@ -182,6 +182,13 @@ private fun ColumnScope.FilterPage(
     // SY <--
 
     // KMK -->
+    val filterMerged by screenModel.libraryPreferences.filterMerged.collectAsState()
+    TriStateItem(
+        label = stringResource(KMR.strings.action_filter_merged),
+        state = filterMerged,
+        onClick = { screenModel.toggleFilter(LibraryPreferences::filterMerged) },
+    )
+
     CategoriesFilter(
         libraryPreferences = screenModel.libraryPreferences,
         categories = categories,

@@ -347,6 +347,9 @@ class LibraryScreenModel(
                 // SY -->
                 prefs.filterLewd,
                 // SY <--
+                // KMK -->
+                prefs.filterMerged,
+                // KMK <--
                 *trackFilters.values.toTypedArray(),
             )
                 .fastAny { it != TriState.DISABLED } ||
@@ -444,6 +447,9 @@ class LibraryScreenModel(
         val filterCompleted = preferences.filterCompleted
         val filterIntervalCustom = preferences.filterIntervalCustom
         val filterCategories = preferences.filterCategories
+        // KMK -->
+        val filterMerged = preferences.filterMerged
+        // KMK <--
 
         val isNotLoggedInAnyTrack = trackingFilter.isEmpty()
 
@@ -531,6 +537,9 @@ class LibraryScreenModel(
 
             !isExcluded && isIncluded
         }
+        val filterFnMerged: (LibraryItem) -> Boolean = {
+            applyFilter(filterMerged) { it.libraryManga.manga.source == MERGED_SOURCE_ID }
+        }
         // KMK <--
 
         return fastFilter {
@@ -545,7 +554,8 @@ class LibraryScreenModel(
                 filterFnLewd(it) &&
                 // SY <--
                 // KMK -->
-                filterFnCategories(it)
+                filterFnCategories(it) &&
+                filterFnMerged(it)
             // KMK <--
         }
     }
@@ -752,6 +762,7 @@ class LibraryScreenModel(
             libraryPreferences.sourceBadge.changes(),
             libraryPreferences.useLangIcon.changes(),
             libraryPreferences.filterCategories.changes(),
+            libraryPreferences.filterMerged.changes(),
             // KMK <--
         ) {
             ItemPreferences(
@@ -774,6 +785,7 @@ class LibraryScreenModel(
                 sourceBadge = it[13] as Boolean,
                 useLangIcon = it[14] as Boolean,
                 filterCategories = it[15] as Boolean,
+                filterMerged = it[16] as TriState,
             )
         }
     }
@@ -1726,6 +1738,7 @@ class LibraryScreenModel(
         // SY <--
         // KMK -->
         val filterCategories: Boolean,
+        val filterMerged: TriState,
         // KMK <--
     )
 
