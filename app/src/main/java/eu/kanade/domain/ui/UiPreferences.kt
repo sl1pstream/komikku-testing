@@ -81,6 +81,17 @@ class UiPreferences(
 
     val bottomBarLabels: Preference<Boolean> = preferenceStore.getBoolean("pref_show_bottom_bar_labels", true)
 
+    // KMK -->
+    val floatingNavBar: Preference<Boolean> = preferenceStore.getBoolean("pref_floating_nav_bar", true)
+
+    val floatingNavBarGlass: Preference<Boolean> = preferenceStore.getBoolean("pref_floating_nav_bar_glass", false)
+
+    val floatingNavBarGlassBlur: Preference<Int> = preferenceStore.getInt("pref_floating_nav_bar_glass_blur", 24)
+
+    val floatingNavBarCollapseOnScroll: Preference<Boolean> =
+        preferenceStore.getBoolean("pref_floating_nav_bar_collapse_on_scroll", false)
+    // KMK <--
+
     val showNavUpdates: Preference<Boolean> = preferenceStore.getBoolean("pref_show_updates_button", true)
 
     val showNavHistory: Preference<Boolean> = preferenceStore.getBoolean("pref_show_history_button", true)
