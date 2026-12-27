@@ -282,5 +282,8 @@
     <string name="recap_year_so_far">%1$s so far</string>
     <string name="recap_reading_activity">Reading activity</string>
     <string name="recap_chapters_per_month">Finished chapters per month</string>
+    <string name="recap_month_finished_chapters">%1$d finished chapters</string>
+    <string name="recap_top_titles">Top titles</string>
+    <string name="recap_unknown_title">Unknown title</string>
     <string name="recap_daily_activity">Daily activity</string>
 </resources>

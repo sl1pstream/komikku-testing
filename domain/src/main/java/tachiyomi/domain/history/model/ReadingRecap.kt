@@ -79,6 +79,8 @@ data class RankedManga(
     val mangaId: Long,
     val finishedChapters: Int,
     val milliseconds: Long,
+    /** Display title of the representative entry, when known. */
+    val title: String? = null,
 )
 
 data class NamedCount(
@@ -96,6 +98,8 @@ data class MonthBucket(
     val yearMonth: YearMonth,
     val finishedChapters: Int,
     val milliseconds: Long,
+    /** Titles with finished chapters in this month, most read first. */
+    val topTitles: List<RankedManga> = emptyList(),
 )
 
 /**
