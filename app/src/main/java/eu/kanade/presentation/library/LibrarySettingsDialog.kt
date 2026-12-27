@@ -137,6 +137,14 @@ private fun ColumnScope.FilterPage(
         enabled = !downloadedOnly,
         onClick = { screenModel.toggleFilter(LibraryPreferences::filterDownloaded) },
     )
+    // KMK -->
+    val filterMerged by screenModel.libraryPreferences.filterMerged.collectAsState()
+    TriStateItem(
+        label = stringResource(KMR.strings.action_filter_merged),
+        state = filterMerged,
+        onClick = { screenModel.toggleFilter(LibraryPreferences::filterMerged) },
+    )
+    // KMK <--
     val filterUnread by screenModel.libraryPreferences.filterUnread.collectAsState()
     TriStateItem(
         label = stringResource(MR.strings.action_filter_unread),
@@ -182,13 +190,6 @@ private fun ColumnScope.FilterPage(
     // SY <--
 
     // KMK -->
-    val filterMerged by screenModel.libraryPreferences.filterMerged.collectAsState()
-    TriStateItem(
-        label = stringResource(KMR.strings.action_filter_merged),
-        state = filterMerged,
-        onClick = { screenModel.toggleFilter(LibraryPreferences::filterMerged) },
-    )
-
     CategoriesFilter(
         libraryPreferences = screenModel.libraryPreferences,
         categories = categories,
