@@ -5,6 +5,7 @@ import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryEvent
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
+import tachiyomi.domain.history.model.ReadDurationByManga
 
 interface HistoryRepository {
 
@@ -20,6 +21,10 @@ interface HistoryRepository {
     suspend fun getLastHistory(): HistoryWithRelations?
 
     suspend fun getTotalReadDuration(): Long
+
+    // KMK -->
+    suspend fun getTotalReadDurationByManga(): List<ReadDurationByManga>
+    // KMK <--
 
     suspend fun getHistoryByMangaId(mangaId: Long): List<History>
 

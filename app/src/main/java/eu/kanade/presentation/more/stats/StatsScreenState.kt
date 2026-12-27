@@ -7,6 +7,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import tachiyomi.domain.history.model.DayBucket
 import tachiyomi.domain.history.model.MonthBucket
 import tachiyomi.domain.history.model.PeriodRecap
+import tachiyomi.domain.history.model.ReadDurationByManga
 import tachiyomi.domain.manga.model.Manga
 
 sealed interface StatsScreenState {
@@ -25,6 +26,7 @@ sealed interface StatsScreenState {
         val monthlySeries: List<MonthBucket> = emptyList(),
         val dailySeries: List<DayBucket> = emptyList(),
         val mangaById: ImmutableMap<Long, Manga> = persistentMapOf(),
+        val readDurationByManga: List<ReadDurationByManga> = emptyList(),
         // KMK <--
     ) : StatsScreenState
 }

@@ -78,3 +78,23 @@ WHERE chapter_id = :chapterId;
 getReadDuration:
 SELECT coalesce(sum(time_read), 0)
 FROM history;
+
+-- KMK -->
+getReadDurationByManga:
+SELECT
+    M._id AS manga_id,
+    M.title AS title,
+    COALESCE(SUM(H.time_read), 0) AS total_time_read,
+    M.source AS source_id,
+    M.favorite AS is_favorite,
+    M.thumbnail_url AS thumbnail_url,
+    M.url AS manga_url,
+    M.cover_last_modified AS cover_last_modified
+FROM mangas M
+INNER JOIN chapters C ON C.manga_id = M._id
+INNER JOIN history H ON H.chapter_id = C._id
+GROUP BY M._id, M.title, M.source, M.favorite, M.thumbnail_url, M.url, M.cover_last_modified
+HAVING total_time_read > 0
+ORDER BY total_time_read DESC
+LIMIT 500;
+-- KMK <--
