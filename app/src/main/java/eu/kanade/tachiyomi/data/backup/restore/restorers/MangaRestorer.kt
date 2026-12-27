@@ -545,6 +545,11 @@ class MangaRestorer(
         val dbMergedMangaReferences = handler.awaitList {
             mergedQueries.selectAll(MergedMangaMapper::map)
         }
+        // KMK -->
+        val parentMergeUrl = handler.awaitOneOrNull {
+            mangasQueries.getMangaById(mergeMangaId, MangaMapper::mapManga)
+        }?.url.orEmpty()
+        // KMK <--
 
         // Iterate over them
         backupMergedMangaReferences
@@ -552,12 +557,18 @@ class MangaRestorer(
             .map { EXHMigrations.migrateBackupMergedMangaReference(it) }
             // KMK <--
             .forEach { backupMergedMangaReference ->
+                // KMK -->
+                val mergeUrl = backupMergedMangaReference.mergeUrl.ifEmpty { parentMergeUrl }
+                // KMK <--
                 // If the backupMergedMangaReference isn't in the db,
                 // remove the id and insert a new backupMergedMangaReference
                 // Store the inserted id in the backupMergedMangaReference
                 if (dbMergedMangaReferences.none {
-                        backupMergedMangaReference.mergeUrl == it.mergeUrl &&
-                            backupMergedMangaReference.mangaUrl == it.mangaUrl
+                        // KMK -->
+                        it.mergeId == mergeMangaId &&
+                            it.mangaSourceId == backupMergedMangaReference.mangaSourceId &&
+                            it.mangaUrl == backupMergedMangaReference.mangaUrl
+                        // KMK <--
                     }
                 ) {
                     // Let the db assign the id
