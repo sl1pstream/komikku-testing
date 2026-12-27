@@ -78,6 +78,9 @@ class HistoryRepositoryImpl(
                 )
             }
         }
+        val availableSourceIds = raw.map { it.cover.sourceId }.distinct()
+            .filter { sourceManager.get(it) != null }
+            .toSet()
         // Merge duplicate entries (e.g. after a source migration) by normalized title: pick the
         // entry with the most complete cover as representative and sum all read times.
         return raw
@@ -85,7 +88,7 @@ class HistoryRepositoryImpl(
             .map { (_, group) ->
                 val representative = group.maxWithOrNull(
                     compareBy(
-                        { sourceManager.get(it.cover.sourceId) != null },
+                        { it.cover.sourceId in availableSourceIds },
                         { it.cover.isMangaFavorite },
                         { it.cover.url != null },
                         { it.totalTimeRead },
