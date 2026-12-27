@@ -9,16 +9,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -29,24 +30,33 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.manga.components.MangaCover
 import tachiyomi.domain.history.model.DayBucket
 import tachiyomi.domain.history.model.MonthBucket
-import tachiyomi.i18n.MR
+import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.SectionCard
 import tachiyomi.presentation.core.i18n.stringResource
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.pow
 
 @Composable
-fun LazyItemScope.MonthlyBarChartCard(buckets: List<MonthBucket>) {
+fun LazyItemScope.MonthlyBarChartCard(
+    buckets: List<MonthBucket>,
+    mangaById: Map<Long, Manga> = emptyMap(),
+) {
     if (buckets.isEmpty()) return
     val primary = MaterialTheme.colorScheme.primary
     val baseline = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
     val density = LocalDensity.current
     val max = buckets.maxOfOrNull { it.finishedChapters } ?: 0
-    val min = buckets.minOfOrNull { it.finishedChapters } ?: 0
+    val axisMax = niceAxisMax(max)
     var selected by remember { mutableStateOf<MonthBucket?>(null) }
     SectionCard(KMR.strings.recap_reading_activity) {
         Column(modifier = Modifier.padding(vertical = 4.dp)) {
@@ -65,12 +75,12 @@ fun LazyItemScope.MonthlyBarChartCard(buckets: List<MonthBucket>) {
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = max.toString(),
+                        text = axisMax.toString(),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     )
                     Text(
-                        text = min.toString(),
+                        text = "0",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     )
@@ -84,7 +94,8 @@ fun LazyItemScope.MonthlyBarChartCard(buckets: List<MonthBucket>) {
                             detectTapGestures { offset ->
                                 val slotWidth = size.width / buckets.size
                                 val index = (offset.x / slotWidth).toInt().coerceIn(0, buckets.lastIndex)
-                                selected = buckets[index]
+                                val tapped = buckets[index]
+                                selected = tapped.takeIf { it.yearMonth != selected?.yearMonth }
                             }
                         },
                 ) {
@@ -92,11 +103,7 @@ fun LazyItemScope.MonthlyBarChartCard(buckets: List<MonthBucket>) {
                     val barWidth = slotWidth * 0.55f
                     val corner = with(density) { 6.dp.toPx() }
                     buckets.forEachIndexed { index, bucket ->
-                        val fraction = when {
-                            bucket.finishedChapters == 0 -> 0f
-                            max == min -> 1f
-                            else -> 0.12f + 0.88f * ((bucket.finishedChapters - min).toFloat() / (max - min))
-                        }
+                        val fraction = if (axisMax == 0) 0f else bucket.finishedChapters.toFloat() / axisMax
                         val barHeight = if (bucket.finishedChapters == 0) {
                             with(density) { 3.dp.toPx() }
                         } else {
@@ -128,74 +135,94 @@ fun LazyItemScope.MonthlyBarChartCard(buckets: List<MonthBucket>) {
                     )
                 }
             }
+            // KMK -->
+            selected?.let { bucket ->
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                MonthDetails(
+                    bucket = bucket,
+                    mangaById = mangaById,
+                )
+            }
+            // KMK <--
         }
-    }
-    selected?.let { bucket ->
-        MonthDetailDialog(
-            bucket = bucket,
-            onDismiss = { selected = null },
-        )
     }
 }
 
 // KMK -->
+/** Rounds [max] up to a readable axis top: 1, 2, 3, 4, 5, 6, 8 or 10 times a power of ten. */
+internal fun niceAxisMax(max: Int): Int {
+    if (max <= 0) return 0
+    val magnitude = 10.0.pow(floor(log10(max.toDouble()))).toInt()
+    val fraction = ceil(max.toDouble() / magnitude).toInt()
+    val rounded = when {
+        fraction <= 1 -> 1
+        fraction <= 2 -> 2
+        fraction <= 3 -> 3
+        fraction <= 4 -> 4
+        fraction <= 5 -> 5
+        fraction <= 6 -> 6
+        fraction <= 8 -> 8
+        else -> 10
+    }
+    return rounded * magnitude
+}
+
 @Composable
-private fun MonthDetailDialog(
+private fun MonthDetails(
     bucket: MonthBucket,
-    onDismiss: () -> Unit,
+    mangaById: Map<Long, Manga>,
 ) {
     val locale = Locale.getDefault()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
+    Column {
+        Text(
+            text = bucket.yearMonth.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = stringResource(KMR.strings.recap_month_finished_chapters, bucket.finishedChapters),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+        )
+        if (bucket.topTitles.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
             Text(
-                text = bucket.yearMonth.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)),
+                text = stringResource(KMR.strings.recap_top_titles),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
             )
-        },
-        text = {
-            Column {
-                Text(
-                    text = stringResource(KMR.strings.recap_month_finished_chapters, bucket.finishedChapters),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                if (bucket.topTitles.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(KMR.strings.recap_top_titles),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    bucket.topTitles.take(10).forEach { ranked ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 3.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = ranked.title ?: stringResource(KMR.strings.recap_unknown_title),
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = ranked.finishedChapters.toString(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
+            Spacer(Modifier.height(6.dp))
+            bucket.topTitles.take(5).forEach { ranked ->
+                val manga = mangaById[ranked.mangaId]
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (manga != null) {
+                        MangaCover.Book(
+                            data = manga.asMangaCover(),
+                            modifier = Modifier.width(32.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
                     }
+                    Text(
+                        text = manga?.title ?: ranked.title ?: stringResource(KMR.strings.recap_unknown_title),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = ranked.finishedChapters.toString(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(MR.strings.action_ok))
-            }
-        },
-    )
+        }
+    }
 }
 // KMK <--
 
