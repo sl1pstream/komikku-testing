@@ -374,6 +374,7 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     var incognitoMode: Boolean = false
+
     // KMK -->
     /** For Discord Rich Presence: the manga's id and whether its source is NSFW, see [isNsfw]. */
     @Volatile
