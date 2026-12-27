@@ -43,6 +43,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
+import eu.kanade.tachiyomi.data.keepalive.KeepAliveService // KMK --> // KMK <--
 import eu.kanade.tachiyomi.data.library.MetadataUpdateJob
 import eu.kanade.tachiyomi.data.updater.AppUpdateDownloadJob
 import eu.kanade.tachiyomi.data.updater.AppUpdateJob
@@ -204,10 +205,54 @@ object SettingsAdvancedScreen : SearchableSettings {
     private fun getBackgroundActivityGroup(): Preference.PreferenceGroup {
         val context = LocalContext.current
         val uriHandler = LocalUriHandler.current
+        // KMK -->
+        val basePreferences = remember { Injekt.get<BasePreferences>() }
+        var showKeepAliveDialog by remember { mutableStateOf(false) }
+
+        if (showKeepAliveDialog) {
+            AlertDialog(
+                onDismissRequest = { showKeepAliveDialog = false },
+                title = { Text(text = stringResource(KMR.strings.keep_alive_dialog_title)) },
+                text = { Text(text = stringResource(KMR.strings.keep_alive_dialog_text)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showKeepAliveDialog = false
+                            basePreferences.keepAlive.set(true)
+                            KeepAliveService.start(context)
+                        },
+                    ) {
+                        Text(text = stringResource(MR.strings.action_ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showKeepAliveDialog = false }) {
+                        Text(text = stringResource(MR.strings.action_cancel))
+                    }
+                },
+            )
+        }
+        // KMK <--
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.label_background_activity),
             preferenceItems = persistentListOf(
+                // KMK -->
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = basePreferences.keepAlive,
+                    title = stringResource(KMR.strings.pref_keep_alive),
+                    subtitle = stringResource(KMR.strings.pref_keep_alive_summary),
+                    onValueChanged = { enabled ->
+                        if (enabled) {
+                            showKeepAliveDialog = true
+                            false
+                        } else {
+                            KeepAliveService.stop(context)
+                            true
+                        }
+                    },
+                ),
+                // KMK <--
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.pref_disable_battery_optimization),
                     subtitle = stringResource(MR.strings.pref_disable_battery_optimization_summary),

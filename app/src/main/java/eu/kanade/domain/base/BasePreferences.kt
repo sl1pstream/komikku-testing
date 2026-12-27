@@ -21,6 +21,10 @@ class BasePreferences(
 
     val extensionInstaller: ExtensionInstallerPreference = ExtensionInstallerPreference(context, preferenceStore)
 
+    // KMK -->
+    val keepAlive: Preference<Boolean> = preferenceStore.getBoolean("pref_keep_alive", false)
+    // KMK <--
+
     val shownOnboardingFlow: Preference<Boolean> = preferenceStore.getBoolean(
         Preference.appStateKey("onboarding_complete"),
         false,
