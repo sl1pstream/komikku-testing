@@ -223,7 +223,7 @@ object ReadingRecapCalculator {
         return StatsRecapData(
             monthRecap = calculateFromDecorated(all, mangaInfos, groupByManga, monthPeriod, zone),
             yearRecap = calculateFromDecorated(all, mangaInfos, groupByManga, yearPeriod, zone),
-            monthlySeries = monthlySeriesFromDecorated(all, YearMonth.from(today), count = 12),
+            monthlySeries = monthlySeriesFromDecorated(all, mangaInfos, groupByManga, YearMonth.from(today), count = 12),
             dailySeries = dailySeriesFromDecorated(all, today, days = 119),
         )
     }
@@ -243,19 +243,7 @@ object ReadingRecapCalculator {
 
         val millisByGroup = inPeriod.groupingBy { it.groupKey }.fold(0L) { acc, e -> acc + e.event.milliseconds }
 
-        val ranked = finished.groupBy { it.groupKey }.entries
-            .map { (group, groupEvents) ->
-                RankedManga(
-                    mangaId = representativeMangaId(group, groupEvents, mangaInfos, groupByManga),
-                    finishedChapters = groupEvents.distinctChapterCount(),
-                    milliseconds = millisByGroup[group] ?: 0L,
-                )
-            }
-            .sortedWith(
-                compareByDescending<RankedManga> { it.finishedChapters }
-                    .thenByDescending { it.milliseconds }
-                    .thenBy { it.mangaId },
-            )
+        val ranked = rankedTitles(finished, millisByGroup, mangaInfos, groupByManga)
 
         val firstEventByGroup = all.groupingBy { it.groupKey }.fold(Long.MAX_VALUE) { acc, e ->
             minOf(acc, e.event.readAt)
@@ -371,8 +359,32 @@ object ReadingRecapCalculator {
         )
     }
 
+    /** Ranks title groups by distinct finished chapters, then reading time, in [finished]. */
+    private fun rankedTitles(
+        finished: List<DecoratedEvent>,
+        millisByGroup: Map<String, Long>,
+        mangaInfos: Map<Long, RecapMangaInfo>,
+        groupByManga: Map<Long, String>,
+    ): List<RankedManga> = finished.groupBy { it.groupKey }.entries
+        .map { (group, groupEvents) ->
+            val mangaId = representativeMangaId(group, groupEvents, mangaInfos, groupByManga)
+            RankedManga(
+                mangaId = mangaId,
+                finishedChapters = groupEvents.distinctChapterCount(),
+                milliseconds = millisByGroup[group] ?: 0L,
+                title = mangaInfos[mangaId]?.title,
+            )
+        }
+        .sortedWith(
+            compareByDescending<RankedManga> { it.finishedChapters }
+                .thenByDescending { it.milliseconds }
+                .thenBy { it.mangaId },
+        )
+
     private fun monthlySeriesFromDecorated(
         all: List<DecoratedEvent>,
+        mangaInfos: Map<Long, RecapMangaInfo>,
+        groupByManga: Map<Long, String>,
         endMonth: YearMonth,
         count: Int,
     ): List<MonthBucket> {
@@ -380,15 +392,17 @@ object ReadingRecapCalculator {
 
         fun monthOf(decorated: DecoratedEvent): YearMonth = YearMonth.from(decorated.date)
 
-        val finishedByMonth = all.filter { it.event.finished }.groupBy { monthOf(it) }
-            .mapValues { (_, monthEvents) -> monthEvents.distinctChapterCount() }
-        val millisecondsByMonth = all.groupingBy { monthOf(it) }
-            .fold(0L) { acc, e -> acc + e.event.milliseconds }
+        val eventsByMonth = all.groupBy { monthOf(it) }
         return months.map { month ->
+            val monthEvents = eventsByMonth[month].orEmpty()
+            val monthFinished = monthEvents.filter { it.event.finished }
+            val millisByGroup = monthEvents.groupingBy { it.groupKey }
+                .fold(0L) { acc, e -> acc + e.event.milliseconds }
             MonthBucket(
                 yearMonth = month,
-                finishedChapters = finishedByMonth[month] ?: 0,
-                milliseconds = millisecondsByMonth[month] ?: 0L,
+                finishedChapters = monthFinished.distinctChapterCount(),
+                milliseconds = monthEvents.sumOf { it.event.milliseconds },
+                topTitles = rankedTitles(monthFinished, millisByGroup, mangaInfos, groupByManga),
             )
         }
     }
@@ -419,7 +433,10 @@ object ReadingRecapCalculator {
         zone: ZoneId,
         endMonth: YearMonth,
         count: Int = 12,
-    ): List<MonthBucket> = monthlySeriesFromDecorated(decorate(events, mangaInfos, zone, groupMapFor(mangaInfos)), endMonth, count)
+    ): List<MonthBucket> {
+        val groupByManga = groupMapFor(mangaInfos)
+        return monthlySeriesFromDecorated(decorate(events, mangaInfos, zone, groupByManga), mangaInfos, groupByManga, endMonth, count)
+    }
 
     /** The [days] days ending at [endDate] (inclusive), oldest first, zeros included. */
     fun dailySeries(
