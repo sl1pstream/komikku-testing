@@ -1,6 +1,8 @@
 package eu.kanade.presentation.more.stats.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -64,6 +66,14 @@ fun LazyItemScope.MonthlyBarChartCard(
     val axisMax = niceAxisMax(max)
     var selected by remember { mutableStateOf<MonthBucket?>(null) }
     var displayed by remember { mutableStateOf<MonthBucket?>(null) }
+    val barAlphas = buckets.map { bucket ->
+        val isSelected = selected?.yearMonth == bucket.yearMonth
+        animateFloatAsState(
+            targetValue = if (selected != null && !isSelected) 0.3f else 1f,
+            animationSpec = tween(durationMillis = 220),
+            label = "monthlyBarAlpha",
+        )
+    }
     SectionCard(KMR.strings.recap_reading_activity) {
         Column(modifier = Modifier.padding(vertical = 4.dp)) {
             Text(
@@ -123,8 +133,9 @@ fun LazyItemScope.MonthlyBarChartCard(
                             } else {
                                 size.height * fraction
                             }
+                            val baseColor = if (bucket.finishedChapters == 0) baseline else primary
                             drawRoundRect(
-                                color = if (bucket.finishedChapters == 0) baseline else primary,
+                                color = baseColor.copy(alpha = baseColor.alpha * barAlphas[index].value),
                                 topLeft = Offset(
                                     x = index * slotWidth + (slotWidth - barWidth) / 2,
                                     y = size.height - barHeight,
