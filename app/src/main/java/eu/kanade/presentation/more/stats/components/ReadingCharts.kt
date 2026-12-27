@@ -1,5 +1,10 @@
 package eu.kanade.presentation.more.stats.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +63,7 @@ fun LazyItemScope.MonthlyBarChartCard(
     val max = buckets.maxOfOrNull { it.finishedChapters } ?: 0
     val axisMax = niceAxisMax(max)
     var selected by remember { mutableStateOf<MonthBucket?>(null) }
+    var displayed by remember { mutableStateOf<MonthBucket?>(null) }
     SectionCard(KMR.strings.recap_reading_activity) {
         Column(modifier = Modifier.padding(vertical = 4.dp)) {
             Text(
@@ -67,8 +73,7 @@ fun LazyItemScope.MonthlyBarChartCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 12.dp)
-                    .height(110.dp),
+                    .padding(top = 12.dp),
             ) {
                 Column(
                     modifier = Modifier.height(110.dp),
@@ -85,63 +90,81 @@ fun LazyItemScope.MonthlyBarChartCard(
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     )
                 }
-                Canvas(
+                Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(110.dp)
-                        .padding(start = 6.dp)
-                        .pointerInput(buckets) {
-                            detectTapGestures { offset ->
-                                val slotWidth = size.width / buckets.size
-                                val index = (offset.x / slotWidth).toInt().coerceIn(0, buckets.lastIndex)
-                                val tapped = buckets[index]
-                                selected = tapped.takeIf { it.yearMonth != selected?.yearMonth }
-                            }
-                        },
+                        .padding(start = 6.dp),
                 ) {
-                    val slotWidth = size.width / buckets.size
-                    val barWidth = slotWidth * 0.55f
-                    val corner = with(density) { 6.dp.toPx() }
-                    buckets.forEachIndexed { index, bucket ->
-                        val fraction = if (axisMax == 0) 0f else bucket.finishedChapters.toFloat() / axisMax
-                        val barHeight = if (bucket.finishedChapters == 0) {
-                            with(density) { 3.dp.toPx() }
-                        } else {
-                            size.height * fraction
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(110.dp)
+                            .pointerInput(buckets) {
+                                detectTapGestures { offset ->
+                                    val slotWidth = size.width / buckets.size
+                                    val index = (offset.x / slotWidth).toInt().coerceIn(0, buckets.lastIndex)
+                                    val tapped = buckets[index]
+                                    if (tapped.yearMonth == selected?.yearMonth) {
+                                        selected = null
+                                    } else {
+                                        selected = tapped
+                                        displayed = tapped
+                                    }
+                                }
+                            },
+                    ) {
+                        val slotWidth = size.width / buckets.size
+                        val barWidth = slotWidth * 0.55f
+                        val corner = with(density) { 6.dp.toPx() }
+                        buckets.forEachIndexed { index, bucket ->
+                            val fraction = if (axisMax == 0) 0f else bucket.finishedChapters.toFloat() / axisMax
+                            val barHeight = if (bucket.finishedChapters == 0) {
+                                with(density) { 3.dp.toPx() }
+                            } else {
+                                size.height * fraction
+                            }
+                            drawRoundRect(
+                                color = if (bucket.finishedChapters == 0) baseline else primary,
+                                topLeft = Offset(
+                                    x = index * slotWidth + (slotWidth - barWidth) / 2,
+                                    y = size.height - barHeight,
+                                ),
+                                size = Size(barWidth, barHeight),
+                                cornerRadius = CornerRadius(corner, corner),
+                            )
                         }
-                        drawRoundRect(
-                            color = if (bucket.finishedChapters == 0) baseline else primary,
-                            topLeft = Offset(
-                                x = index * slotWidth + (slotWidth - barWidth) / 2,
-                                y = size.height - barHeight,
-                            ),
-                            size = Size(barWidth, barHeight),
-                            cornerRadius = CornerRadius(corner, corner),
-                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        val locale = Locale.getDefault()
+                        buckets.forEach { bucket ->
+                            Text(
+                                text = bucket.yearMonth.month.getDisplayName(TextStyle.NARROW, locale),
+                                style = MaterialTheme.typography.labelSmall,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                val locale = Locale.getDefault()
-                buckets.forEach { bucket ->
-                    Text(
-                        text = bucket.yearMonth.month.getDisplayName(TextStyle.NARROW, locale),
-                        style = MaterialTheme.typography.labelSmall,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
             // KMK -->
-            selected?.let { bucket ->
-                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-                MonthDetails(
-                    bucket = bucket,
-                    mangaById = mangaById,
-                )
+            AnimatedVisibility(
+                visible = selected != null,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                displayed?.let { bucket ->
+                    Column {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                        MonthDetails(
+                            bucket = bucket,
+                            mangaById = mangaById,
+                        )
+                    }
+                }
             }
             // KMK <--
         }
