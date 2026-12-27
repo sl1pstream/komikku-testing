@@ -16,10 +16,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import eu.kanade.presentation.more.stats.components.ActivityHeatmapCard
+import eu.kanade.presentation.more.stats.components.MonthlyBarChartCard
+import eu.kanade.presentation.more.stats.components.RecapShelf
 import eu.kanade.presentation.more.stats.components.StatsItem
 import eu.kanade.presentation.more.stats.components.StatsOverviewItem
 import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.presentation.util.toDurationString
+import tachiyomi.domain.history.model.RecapPeriod
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.SectionCard
 import tachiyomi.presentation.core.components.material.padding
@@ -32,14 +36,36 @@ import kotlin.time.toDuration
 fun StatsScreenContent(
     state: StatsScreenState.Success,
     paddingValues: PaddingValues,
+    // KMK -->
+    onOpenRecap: (RecapPeriod) -> Unit = {},
+    // KMK <--
 ) {
     LazyColumn(
         contentPadding = paddingValues,
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
     ) {
+        // KMK -->
+        if (state.monthRecap != null || state.yearRecap != null) {
+            item {
+                RecapShelf(
+                    monthRecap = state.monthRecap,
+                    yearRecap = state.yearRecap,
+                    onOpenRecap = onOpenRecap,
+                )
+            }
+        }
+        // KMK <--
         item {
             OverviewSection(state.overview)
         }
+        // KMK -->
+        item {
+            MonthlyBarChartCard(state.monthlySeries)
+        }
+        item {
+            ActivityHeatmapCard(state.dailySeries)
+        }
+        // KMK <--
         item {
             TitlesStats(state.titles)
         }

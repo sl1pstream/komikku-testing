@@ -1,0 +1,12 @@
+-- KMK -->
+-- Repair events recorded before chapter_number existed (backfill on older builds
+-- and early reader events), whose distinct counting fell back to per-row identity
+-- and double-counted duplicate chapters. Refill from the chapters table; rows whose
+-- chapter no longer exists keep 0 and fall back to per-row identity.
+UPDATE history_event
+SET chapter_number = (
+    SELECT chapter_number FROM chapters WHERE chapters._id = history_event.chapter_id
+)
+WHERE chapter_number = 0
+  AND EXISTS (SELECT 1 FROM chapters WHERE chapters._id = history_event.chapter_id);
+-- KMK <--

@@ -1,0 +1,28 @@
+-- Append-only reading sessions for Statistics/Recap. Existing `history` keeps only the
+-- latest read time per chapter (accumulating seconds), which cannot be bucketed by
+-- period; each row here is one reader session with its own timestamp, so monthly and
+-- yearly recaps can count time and finished chapters exactly. Bulk writers that only
+-- copy history (migration, enhanced-source sync) intentionally do not record events.
+CREATE TABLE history_event(
+    _id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    chapter_id INTEGER NOT NULL,
+    manga_id INTEGER NOT NULL,
+    read_at INTEGER NOT NULL,
+    seconds INTEGER NOT NULL,
+    pages INTEGER NOT NULL,
+    finished INTEGER AS Boolean NOT NULL,
+    kind TEXT NOT NULL,
+    chapter_upload_at INTEGER NOT NULL
+);
+
+CREATE INDEX idx_history_event_read_at ON history_event(read_at);
+CREATE INDEX idx_history_event_manga_id ON history_event(manga_id);
+
+-- KMK -->
+-- Durations were stored under a `seconds` column name but the reader (and legacy
+-- history.time_read) records milliseconds, inflating recap hours 1000x. Rename the
+-- column to match its unit, and snapshot chapter_number so recap counting can
+-- collapse re-reads and duplicate source rows of the same chapter into one.
+ALTER TABLE history_event RENAME COLUMN seconds TO milliseconds;
+ALTER TABLE history_event ADD COLUMN chapter_number REAL NOT NULL DEFAULT 0;
+-- KMK <--
