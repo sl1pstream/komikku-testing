@@ -294,6 +294,9 @@ private val settingScreens = listOf(
     SettingsReaderScreen,
     SettingsDownloadScreen,
     SettingsTrackingScreen,
+    // KMK -->
+    SettingsAchievementsScreen,
+    // <-- KMK
     // AM (CONNECTIONS) -->
     SettingsConnectionScreen,
     // <-- AM (CONNECTIONS)

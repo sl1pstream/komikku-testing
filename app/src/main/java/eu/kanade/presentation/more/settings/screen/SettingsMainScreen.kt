@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.GetApp
 import androidx.compose.material.icons.outlined.Info
@@ -213,6 +214,14 @@ object SettingsMainScreen : Screen() {
             icon = Icons.Outlined.Sync,
             screen = SettingsTrackingScreen,
         ),
+        // KMK -->
+        Item(
+            titleRes = KMR.strings.label_achievements,
+            subtitleRes = KMR.strings.pref_achievements_summary,
+            icon = Icons.Outlined.EmojiEvents,
+            screen = SettingsAchievementsScreen,
+        ),
+        // <-- KMK
         // AM (CONNECTIONS) -->
         Item(
             titleRes = KMR.strings.pref_category_connections,
