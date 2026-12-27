@@ -62,7 +62,7 @@ fun StatsScreenContent(
         }
         // KMK -->
         item {
-            MonthlyBarChartCard(state.monthlySeries, state.mangaById)
+            MonthlyBarChartCard(state.monthlySeries, state.mangaById, onMangaClick)
         }
         item {
             ActivityHeatmapCard(state.dailySeries)

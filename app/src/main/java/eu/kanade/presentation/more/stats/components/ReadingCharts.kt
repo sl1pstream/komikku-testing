@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,6 +58,7 @@ import kotlin.math.pow
 fun LazyItemScope.MonthlyBarChartCard(
     buckets: List<MonthBucket>,
     mangaById: Map<Long, Manga> = emptyMap(),
+    onMangaClick: (Long) -> Unit = {},
 ) {
     if (buckets.isEmpty()) return
     val primary = MaterialTheme.colorScheme.primary
@@ -173,6 +175,7 @@ fun LazyItemScope.MonthlyBarChartCard(
                         MonthDetails(
                             bucket = bucket,
                             mangaById = mangaById,
+                            onMangaClick = onMangaClick,
                         )
                     }
                 }
@@ -205,6 +208,7 @@ internal fun niceAxisMax(max: Int): Int {
 private fun MonthDetails(
     bucket: MonthBucket,
     mangaById: Map<Long, Manga>,
+    onMangaClick: (Long) -> Unit,
 ) {
     val locale = Locale.getDefault()
     Column {
@@ -231,6 +235,7 @@ private fun MonthDetails(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clickable { onMangaClick(ranked.mangaId) }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
