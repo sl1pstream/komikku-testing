@@ -11,6 +11,7 @@ import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.more.stats.StatsScreenContent
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.recap.RecapStoryScreen
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
@@ -64,6 +65,7 @@ class StatsScreen : Screen() {
                 paddingValues = paddingValues,
                 // KMK -->
                 onOpenRecap = { period -> navigator.push(RecapStoryScreen(period.key())) },
+                onMangaClick = { mangaId -> navigator.push(MangaScreen(mangaId)) },
                 // KMK <--
             )
         }

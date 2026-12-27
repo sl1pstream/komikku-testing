@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import tachiyomi.domain.history.interactor.GetHistoryEvents
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
+import tachiyomi.domain.history.interactor.GetTotalReadDurationByManga
 import tachiyomi.domain.history.service.ReadingRecapCalculator
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -42,6 +43,7 @@ class StatsScreenModel(
     private val downloadManager: DownloadManager = Injekt.get(),
     private val getLibraryManga: GetLibraryManga = Injekt.get(),
     private val getTotalReadDuration: GetTotalReadDuration = Injekt.get(),
+    private val getTotalReadDurationByManga: GetTotalReadDurationByManga = Injekt.get(),
     private val getTracks: GetTracks = Injekt.get(),
     private val preferences: LibraryPreferences = Injekt.get(),
     private val trackerManager: TrackerManager = Injekt.get(),
@@ -69,6 +71,7 @@ class StatsScreenModel(
             // KMK -->
             // Load reading events concurrently with the library/track queries below.
             val readingEventsDeferred = screenModelScope.async { getHistoryEvents.await() }
+            val readDurationByMangaDeferred = screenModelScope.async { getTotalReadDurationByManga.await() }
             // KMK <--
             val libraryManga = getLibraryManga.await() + if (allRead) {
                 getReadMangaNotInLibraryView.await()
@@ -125,6 +128,7 @@ class StatsScreenModel(
             val recapYear = statsRecap.yearRecap.takeIf { !it.isEmpty }
             val monthlySeries = statsRecap.monthlySeries
             val dailySeries = statsRecap.dailySeries
+            val readDurationByManga = readDurationByMangaDeferred.await()
             // KMK <--
 
             mutableState.update {
@@ -139,6 +143,7 @@ class StatsScreenModel(
                     monthlySeries = monthlySeries,
                     dailySeries = dailySeries,
                     mangaById = fetchedMangaById.toImmutableMap(),
+                    readDurationByManga = readDurationByManga,
                     // KMK <--
                 )
             }

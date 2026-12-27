@@ -9,11 +9,17 @@ import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryEvent
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
+import tachiyomi.domain.history.model.ReadDurationByManga
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.MangaCover
+import tachiyomi.domain.source.service.SourceManager
 
 class HistoryRepositoryImpl(
     private val handler: DatabaseHandler,
+    // KMK -->
+    private val sourceManager: SourceManager,
+    // KMK <--
 ) : HistoryRepository {
 
     override fun getHistory(
@@ -57,6 +63,45 @@ class HistoryRepositoryImpl(
         return handler.awaitList { historyQueries.getAllReadDates { it?.time ?: 0L } }
             .filter { it > 0L }
     }
+
+    // KMK -->
+    override suspend fun getTotalReadDurationByManga(): List<ReadDurationByManga> {
+        val raw = handler.awaitList {
+            historyQueries.getReadDurationByManga { manga_id, title, total_time_read, source_id, is_favorite, thumbnail_url, manga_url, cover_last_modified ->
+                ReadDurationByManga(
+                    mangaId = manga_id,
+                    title = title,
+                    totalTimeRead = total_time_read,
+                    cover = MangaCover(
+                        mangaId = manga_id,
+                        sourceId = source_id,
+                        isMangaFavorite = is_favorite,
+                        ogUrl = thumbnail_url,
+                        ogMangaUrl = manga_url,
+                        lastModified = cover_last_modified,
+                    ),
+                )
+            }
+        }
+        // Merge duplicate entries (e.g. after a source migration) by normalized title: pick the
+        // entry with the most complete cover as representative and sum all read times.
+        return raw
+            .groupBy { it.title.trim().lowercase() }
+            .map { (_, group) ->
+                val representative = group.maxWithOrNull(
+                    compareBy(
+                        { sourceManager.get(it.cover.sourceId) != null },
+                        { it.cover.isMangaFavorite },
+                        { it.cover.url != null },
+                        { it.totalTimeRead },
+                    ),
+                )!!
+                representative.copy(totalTimeRead = group.sumOf { it.totalTimeRead })
+            }
+            .sortedByDescending { it.totalTimeRead }
+            .take(30)
+    }
+    // KMK <--
 
     override suspend fun getHistoryByMangaId(mangaId: Long): List<History> {
         return handler.awaitList { historyQueries.getHistoryByMangaId(mangaId, HistoryMapper::mapHistory) }

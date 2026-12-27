@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import eu.kanade.presentation.more.stats.components.ActivityHeatmapCard
 import eu.kanade.presentation.more.stats.components.MonthlyBarChartCard
+import eu.kanade.presentation.more.stats.components.ReadDurationCard
 import eu.kanade.presentation.more.stats.components.RecapShelf
 import eu.kanade.presentation.more.stats.components.StatsItem
 import eu.kanade.presentation.more.stats.components.StatsOverviewItem
@@ -38,6 +39,7 @@ fun StatsScreenContent(
     paddingValues: PaddingValues,
     // KMK -->
     onOpenRecap: (RecapPeriod) -> Unit = {},
+    onMangaClick: (Long) -> Unit = {},
     // KMK <--
 ) {
     LazyColumn(
@@ -64,6 +66,12 @@ fun StatsScreenContent(
         }
         item {
             ActivityHeatmapCard(state.dailySeries)
+        }
+        item {
+            ReadDurationCard(
+                readDurations = state.readDurationByManga,
+                onMangaClick = onMangaClick,
+            )
         }
         // KMK <--
         item {
