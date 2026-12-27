@@ -55,6 +55,7 @@ A free and open source manga reader which is based off TachiyomiSY & Mihon/Tachi
 - `Update Error` screen & migrating them away.
 - `to-be-updated` screen: which entries are going to be checked with smart-update?
 - `Search for sources` & Quick NSFW sources filter in Extensions, Browse & Migration screen.
+- Silent uninstall for extensions when the Shizuku installer is selected.
 - `Feed` backup/restore/sync/re-order.
 - Long-click to add/remove single entry to/from library, everywhere.
 - Docking Read/Resume button to left/right.
