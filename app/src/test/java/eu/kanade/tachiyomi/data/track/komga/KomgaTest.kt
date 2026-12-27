@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.track.komga
 
 import eu.kanade.tachiyomi.source.online.HttpSource
 import io.kotest.matchers.nulls.shouldBeNull
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
@@ -37,7 +38,7 @@ class KomgaTest {
     fun `a title whose extension throws an Error building its client gets no match`() = runBlocking {
         // Like an extension calling TODO()
         val source = mockk<HttpSource> { every { client } throws NotImplementedError("client") }
-        every { sourceManager.get(SOURCE_ID) } returns source
+        coEvery { sourceManager.get(SOURCE_ID) } returns source
         val manga = Manga.create().copy(id = 1L, source = SOURCE_ID, url = "/api/v1/series/1")
 
         Komga(TRACKER_ID).match(manga).shouldBeNull()

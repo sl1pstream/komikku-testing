@@ -93,11 +93,9 @@ open class SourceFeedScreenModel(
     // KMK <--
 ) : StateScreenModel<SourceFeedState>(SourceFeedState()) {
 
-    var source = sourceManager.getOrStub(sourceId)
-
     // KMK -->
-    // Komikku's MangaDex, which the follows need, not the extension's own source kept when building it failed
-    val sourceIsMangaDex get() = source.getMainSource<MangaDex>() != null
+    private val source: Source?
+        get() = state.value.source
     // KMK <--
 
     // KMK -->
@@ -109,52 +107,63 @@ open class SourceFeedScreenModel(
     val startExpanded by uiPreferences.expandFilters.asState(screenModelScope)
 
     // KMK -->
-    var incognitoMode = mutableStateOf(getIncognitoState.await(source.id))
+    var incognitoMode = mutableStateOf(false)
     // KMK <--
 
     init {
-        setFilters(/* KMK --> */ source.getFilterListOrEmpty() /* KMK <-- */)
+        screenModelScope.launchIO {
+            val source = sourceManager.getOrStub(sourceId)
 
-        // KMK -->
-        reloadSavedSearches()
+            setFilters(/* KMK --> */ source.getFilterListOrEmpty() /* KMK <-- */)
 
-        getIncognitoState.subscribe(sourceId)
-            .onEach {
-                if (!it) sourcePreferences.lastUsedSource.set(source.id)
-                incognitoMode.value = it
-            }
-            .launchIn(screenModelScope)
-        // KMK <--
+            // KMK -->
+            incognitoMode.value = getIncognitoState.await(source.id)
+            reloadSavedSearches(source)
 
-        getFeedSavedSearchBySourceId.subscribe(source.id)
-            .onEach {
-                val items = getSourcesToGetFeed(it)
-                mutableState.update { state ->
-                    state.copy(
-                        items = items,
-                    )
+            getIncognitoState.subscribe(sourceId)
+                .onEach {
+                    if (!it) sourcePreferences.lastUsedSource.set(source.id)
+                    incognitoMode.value = it
                 }
-                getFeed(items)
-            }
-            .launchIn(screenModelScope)
+                .launchIn(screenModelScope)
+            // KMK <--
+
+            mutableState.update { it.copy(source = source) }
+
+            getFeedSavedSearchBySourceId.subscribe(source.id)
+                .onEach {
+                    val items = getSourcesToGetFeed(source, it)
+                    mutableState.update { state ->
+                        state.copy(
+                            items = items,
+                        )
+                    }
+                    getFeed(source, items)
+                }
+                .launchIn(screenModelScope)
+        }
     }
 
     // KMK-->
     fun toggleIncognitoMode() {
-        val packageName = when {
-            source is StubSource -> null
-            source.isLocal() -> LOCAL_SOURCE_PACKAGE
-            source.isEhBasedSource() -> EH_PACKAGE
-            else -> extensionManager.getExtensionPackage(sourceId)
-        }
-        packageName?.let {
-            toggleIncognito.await(it, !incognitoMode.value)
+        screenModelScope.launchIO {
+            val source = this@SourceFeedScreenModel.source ?: return@launchIO
+            val packageName = when {
+                source is StubSource -> null
+                source.isLocal() -> LOCAL_SOURCE_PACKAGE
+                source.isEhBasedSource() -> EH_PACKAGE
+                else -> extensionManager.getExtensionPackage(sourceId)
+            }
+            packageName?.let {
+                toggleIncognito.await(it, !incognitoMode.value)
+            }
         }
     }
 
     fun resetFilters() {
+        val source = this.source ?: return
         setFilters(source.getFilterListOrEmpty())
-        reloadSavedSearches()
+        reloadSavedSearches(source)
     }
     // KMK <--
 
@@ -163,11 +172,13 @@ open class SourceFeedScreenModel(
     }
 
     private suspend fun hasTooManyFeeds(): Boolean {
+        val source = this.source ?: return false
         return countFeedSavedSearchBySourceId.await(source.id) > MaxFeedItems
     }
 
     fun createFeed(savedSearchId: Long) {
         screenModelScope.launchNonCancellable {
+            val source = this@SourceFeedScreenModel.source ?: return@launchNonCancellable
             insertFeedSavedSearch.await(
                 FeedSavedSearch(
                     id = -1,
@@ -194,7 +205,7 @@ open class SourceFeedScreenModel(
     }
     // KMK <--
 
-    private suspend fun getSourcesToGetFeed(feedSavedSearch: List<FeedSavedSearch>): ImmutableList<SourceFeedUI> {
+    private suspend fun getSourcesToGetFeed(source: Source, feedSavedSearch: List<FeedSavedSearch>): ImmutableList<SourceFeedUI> {
         val savedSearches = getSavedSearchBySourceIdFeed.await(source.id)
             .associateBy { it.id }
 
@@ -219,7 +230,7 @@ open class SourceFeedScreenModel(
     /**
      * Initiates get manga per feed.
      */
-    private fun getFeed(feedSavedSearch: List<SourceFeedUI>) {
+    private fun getFeed(source: Source, feedSavedSearch: List<SourceFeedUI>) {
         screenModelScope.launch {
             feedSavedSearch.map { sourceFeed ->
                 async {
@@ -296,21 +307,22 @@ open class SourceFeedScreenModel(
     }
 
     // KMK -->
-    private fun reloadSavedSearches() {
+    private fun reloadSavedSearches(source: Source) {
         screenModelScope.launchIO {
-            val searches = loadSearches()
+            val searches = loadSearches(source)
             mutableState.update { it.copy(savedSearches = searches) }
         }
     }
     // KMK <--
 
-    private suspend fun loadSearches() =
+    private suspend fun loadSearches(source: Source) =
         getExhSavedSearch.await(source.id, /* KMK --> */ source::getFilterListOrEmpty /* KMK <-- */)
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, EXHSavedSearch::name))
             .toImmutableList()
 
     fun onFilter(onBrowseClick: (query: String?, filters: String?) -> Unit) {
         screenModelScope.launchIO {
+            val source = this@SourceFeedScreenModel.source ?: return@launchIO
             val allDefault = state.value.filters == /* KMK --> */ source.getFilterListOrEmpty() /* KMK <-- */
             dismissDialog()
             if (allDefault) {
@@ -336,6 +348,7 @@ open class SourceFeedScreenModel(
         onToast: (StringResource) -> Unit,
     ) {
         screenModelScope.launchIO {
+            val source = this@SourceFeedScreenModel.source ?: return@launchIO
             // KMK -->
             val search = getExhSavedSearch.awaitOne(loadedSearch.id, source::getFilterListOrEmpty) ?: loadedSearch
             // KMK <--
@@ -377,6 +390,7 @@ open class SourceFeedScreenModel(
 
     fun onMangaDexRandom(onRandomFound: (String) -> Unit) {
         screenModelScope.launchIO {
+            val source = this@SourceFeedScreenModel.source ?: return@launchIO
             // KMK -->
             // Nothing caught a failure here (offline, an error from MangaDex, an Error from the extension), which
             // crashed the app
@@ -455,6 +469,9 @@ open class SourceFeedScreenModel(
 
 @Immutable
 data class SourceFeedState(
+    // KMK -->
+    val source: Source? = null,
+    // KMK <--
     val searchQuery: String? = null,
     val items: ImmutableList<SourceFeedUI> = persistentListOf(),
     val filters: FilterList = FilterList(),
@@ -463,4 +480,9 @@ data class SourceFeedState(
 ) {
     val isLoading
         get() = items.isEmpty()
+
+    // KMK -->
+    // Komikku's MangaDex, which the follows need, not the extension's own source kept when building it failed
+    val sourceIsMangaDex get() = source?.getMainSource<MangaDex>() != null
+    // KMK <--
 }

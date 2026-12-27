@@ -2,9 +2,12 @@ package exh.ui.smartsearch
 
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.ui.browse.source.SourcesScreen
 import exh.log.xLogE
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import mihon.feature.migration.list.search.SmartSourceSearchEngine
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
@@ -19,14 +22,18 @@ class SmartSearchScreenModel(
     private val networkToLocalManga: NetworkToLocalManga = Injekt.get(),
     sourceManager: SourceManager = Injekt.get(),
 ) : StateScreenModel<SmartSearchScreenModel.SearchResults?>(null) {
-    private val smartSearchEngine = SmartSourceSearchEngine(null)
 
-    val source = sourceManager.getOrStub(sourceId)
+    val source: StateFlow<Source?> field = MutableStateFlow(null)
+
+    private val smartSearchEngine = SmartSourceSearchEngine(null)
 
     init {
         screenModelScope.launchIO {
+            val resolvedSource = sourceManager.getOrStub(sourceId)
+            source.value = resolvedSource
+
             val result = try {
-                val resultManga = smartSearchEngine.deepSearch(source, config.origTitle)
+                val resultManga = smartSearchEngine.deepSearch(resolvedSource, config.origTitle)
                 if (resultManga != null) {
                     val localManga = networkToLocalManga(resultManga)
                     SearchResults.Found(localManga)
@@ -45,7 +52,7 @@ class SmartSearchScreenModel(
                     // Only a generic error is shown, so log an Error's stack trace
                     if (e is Error) {
                         this@SmartSearchScreenModel.xLogE(
-                            "Smart search failed in ${source.name} (${source.lang}, ${source.id})",
+                            "Smart search failed in ${resolvedSource.name} (${resolvedSource.lang}, ${resolvedSource.id})",
                             e,
                         )
                     }

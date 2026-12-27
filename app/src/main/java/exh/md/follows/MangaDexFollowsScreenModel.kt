@@ -12,7 +12,7 @@ import tachiyomi.domain.source.repository.SourcePagingSource
 class MangaDexFollowsScreenModel(sourceId: Long) : BrowseSourceScreenModel(sourceId, null) {
 
     override fun createSourcePagingSource(query: String, filters: FilterList): SourcePagingSource {
-        return MangaDexFollowsPagingSource(/* KMK --> */ source /* KMK <-- */)
+        return MangaDexFollowsPagingSource(/* KMK --> */ { source!! } /* KMK <-- */)
     }
 
     override fun Flow<Manga>.combineMetadata(metadata: RaisedSearchMetadata?): Flow<Pair<Manga, RaisedSearchMetadata?>> {

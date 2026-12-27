@@ -62,9 +62,9 @@ class MigrationListScreenModelTest {
         every { migrationDeepSearchMode } returns InMemoryPreference("deep_search", null, false)
     }
     private val sourceManager = mockk<SourceManager> {
-        every { getOrStub(CURRENT_SOURCE_ID) } returns currentSource
-        every { getOrStub(TARGET_SOURCE_ID) } returns targetSource
-        every { get(TARGET_SOURCE_ID) } returns targetSource
+        coEvery { getOrStub(CURRENT_SOURCE_ID) } returns currentSource
+        coEvery { getOrStub(TARGET_SOURCE_ID) } returns targetSource
+        coEvery { get(TARGET_SOURCE_ID) } returns targetSource
     }
     private val getManga = mockk<GetManga> {
         coEvery { await(current.id) } returns current

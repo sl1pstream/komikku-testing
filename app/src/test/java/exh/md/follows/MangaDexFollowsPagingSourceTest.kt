@@ -39,7 +39,7 @@ class MangaDexFollowsPagingSourceTest {
         val page = MangasPage(emptyList(), hasNextPage = false)
         val mangaDex = mockk<MangaDex> { coEvery { fetchFollows(1) } returns page }
 
-        MangaDexFollowsPagingSource(mangaDex).requestNextPage(1) shouldBeSameInstanceAs page
+        MangaDexFollowsPagingSource({ mangaDex }).requestNextPage(mangaDex, 1) shouldBeSameInstanceAs page
     }
 
     @Test
@@ -48,7 +48,7 @@ class MangaDexFollowsPagingSourceTest {
         val source = mockk<Source>()
 
         shouldThrow<SourceNotInstalledException> {
-            runBlocking { MangaDexFollowsPagingSource(source).requestNextPage(1) }
+            runBlocking { MangaDexFollowsPagingSource({ source }).requestNextPage(source, 1) }
         }
     }
 }

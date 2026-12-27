@@ -8,9 +8,12 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.LocalLibrary
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -77,7 +80,10 @@ fun SourceIconBadge(
     source: Source?,
 ) {
     if (source == null) return
-    val icon = source.icon
+    val iconState = produceState<ImageBitmap?>(initialValue = null, source) {
+        value = source.icon()
+    }
+    val icon = iconState.value
 
     when {
         source.isStub && icon == null -> {

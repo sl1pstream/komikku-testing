@@ -57,13 +57,9 @@ class FavoritesSyncHelper(val context: Context) {
     private val setMangaCategories: SetMangaCategories by injectLazy()
     private val createCategoryWithName: CreateCategoryWithName by injectLazy()
     private val updateCategory: UpdateCategory by injectLazy()
+    private val sourceManager: SourceManager by injectLazy()
 
     private val exhPreferences: ExhPreferences by injectLazy()
-
-    private val exh by lazy {
-        Injekt.get<SourceManager>().get(EXH_SOURCE_ID) as? EHentai
-            ?: EHentai(0, true, context)
-    }
 
     private val storage by lazy { LocalFavoritesStorage() }
 
@@ -92,6 +88,9 @@ class FavoritesSyncHelper(val context: Context) {
     }
 
     private suspend fun beginSync() {
+        val exh = sourceManager.get(EXH_SOURCE_ID) as? EHentai
+            ?: EHentai(0, true, context)
+
         // Check if logged in
         if (!exhPreferences.enableExhentai.get()) {
             status.value = FavoritesSyncStatus.SyncError.NotLoggedInSyncError
@@ -153,9 +152,9 @@ class FavoritesSyncHelper(val context: Context) {
             applyRemoteCategories(favorites.second)
 
             // Apply change sets
-            applyChangeSetToLocal(errorList, remoteChanges)
+            applyChangeSetToLocal(exh, errorList, remoteChanges)
             if (localChanges != null) {
-                applyChangeSetToRemote(errorList, localChanges)
+                applyChangeSetToRemote(exh, errorList, localChanges)
             }
 
             status.value = FavoritesSyncStatus.Processing.CleaningUp
@@ -222,7 +221,7 @@ class FavoritesSyncHelper(val context: Context) {
         }
     }
 
-    private suspend fun addGalleryRemote(errorList: MutableList<FavoritesSyncStatus.SyncError.GallerySyncError>, gallery: FavoriteEntry) {
+    private suspend fun addGalleryRemote(exh: EHentai, errorList: MutableList<FavoritesSyncStatus.SyncError.GallerySyncError>, gallery: FavoriteEntry) {
         val url = "${exh.baseUrl}/gallerypopups.php?gid=${gallery.gid}&t=${gallery.token}&act=addfav"
 
         val request = POST(
@@ -235,7 +234,7 @@ class FavoritesSyncHelper(val context: Context) {
                 .build(),
         )
 
-        if (!explicitlyRetryExhRequest(10, request)) {
+        if (!explicitlyRetryExhRequest(exh, 10, request)) {
             val error = FavoritesSyncStatus.SyncError.GallerySyncError.UnableToAddGalleryToRemote(
                 gallery.title,
                 gallery.gid,
@@ -250,7 +249,7 @@ class FavoritesSyncHelper(val context: Context) {
         }
     }
 
-    private suspend fun explicitlyRetryExhRequest(retryCount: Int, request: Request): Boolean {
+    private suspend fun explicitlyRetryExhRequest(exh: EHentai, retryCount: Int, request: Request): Boolean {
         var success = false
 
         for (i in 1..retryCount) {
@@ -270,6 +269,7 @@ class FavoritesSyncHelper(val context: Context) {
     }
 
     private suspend fun applyChangeSetToRemote(
+        exh: EHentai,
         errorList: MutableList<FavoritesSyncStatus.SyncError.GallerySyncError>,
         changeSet: ChangeSet,
     ) {
@@ -291,7 +291,7 @@ class FavoritesSyncHelper(val context: Context) {
                 body = formBody.build(),
             )
 
-            if (!explicitlyRetryExhRequest(10, request)) {
+            if (!explicitlyRetryExhRequest(exh, 10, request)) {
                 if (exhPreferences.exhLenientSync.get()) {
                     errorList += FavoritesSyncStatus.SyncError.GallerySyncError.UnableToDeleteFromRemote
                 } else {
@@ -313,11 +313,12 @@ class FavoritesSyncHelper(val context: Context) {
 
             throttleManager.throttle()
 
-            addGalleryRemote(errorList, it)
+            addGalleryRemote(exh, errorList, it)
         }
     }
 
     private suspend fun applyChangeSetToLocal(
+        exh: EHentai,
         errorList: MutableList<FavoritesSyncStatus.SyncError.GallerySyncError>,
         changeSet: ChangeSet,
     ) {

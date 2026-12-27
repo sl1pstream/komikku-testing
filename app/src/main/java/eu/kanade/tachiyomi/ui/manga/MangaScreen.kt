@@ -42,7 +42,6 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.hazeEffect
 import dev.icerock.moko.resources.StringResource
-import eu.kanade.core.util.ifSourcesLoaded
 import eu.kanade.domain.manga.model.hasCustomCover
 import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.domain.share.service.ShareCardPreferences // KMK --> // KMK <--
@@ -149,11 +148,6 @@ class MangaScreen(
 
     @Composable
     override fun Content() {
-        if (!ifSourcesLoaded()) {
-            LoadingScreen()
-            return
-        }
-
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -328,16 +322,19 @@ class MangaScreen(
                         screenModel.source,
                     )
                 } else {
-                    mergedMangaAction(
-                        context,
-                        navigator,
-                        successState.mergedData,
-                        // KMK -->
-                        action = { _, nav, manga, source -> openMangaInWebView(nav, manga, source) },
-                        titleRes = MR.strings.action_open_in_web_view,
-                        // KMK <--
-                    )
+                    scope.launchIO {
+                        mergedMangaAction(
+                            context,
+                            navigator,
+                            successState.mergedData,
+                            // KMK -->
+                            action = { _, nav, manga, source -> openMangaInWebView(nav, manga, source) },
+                            titleRes = MR.strings.action_open_in_web_view,
+                            // KMK <--
+                        )
+                    }
                 }
+                Unit
             }.takeIf { isHttpSource },
             // SY <--
             onWebViewLongClicked = {
@@ -351,15 +348,18 @@ class MangaScreen(
                     )
                     // KMK -->
                 } else {
-                    mergedMangaAction(
-                        context,
-                        navigator,
-                        successState.mergedData,
-                        action = { ctx, _, manga, source -> copyMangaUrl(ctx, manga, source) },
-                        titleRes = MR.strings.action_copy_link,
-                    )
+                    scope.launchIO {
+                        mergedMangaAction(
+                            context,
+                            navigator,
+                            successState.mergedData,
+                            action = { ctx, _, manga, source -> copyMangaUrl(ctx, manga, source) },
+                            titleRes = MR.strings.action_copy_link,
+                        )
+                    }
                     // KMK <--
                 }
+                Unit
             }.takeIf { isHttpSource },
             onTrackingClicked = {
                 if (!successState.hasLoggedInTrackers) {
@@ -386,15 +386,18 @@ class MangaScreen(
                     shareManga(context, screenModel.manga, screenModel.source)
                     // KMK -->
                 } else {
-                    mergedMangaAction(
-                        context,
-                        navigator,
-                        successState.mergedData,
-                        action = { ctx, _, manga, source -> shareManga(ctx, manga, source) },
-                        titleRes = MR.strings.action_share,
-                    )
+                    scope.launchIO {
+                        mergedMangaAction(
+                            context,
+                            navigator,
+                            successState.mergedData,
+                            action = { ctx, _, manga, source -> shareManga(ctx, manga, source) },
+                            titleRes = MR.strings.action_share,
+                        )
+                    }
                     // KMK <--
                 }
+                Unit
             }.takeIf { isHttpSource },
             // KMK -->
             onShareCardClicked = {
@@ -488,14 +491,17 @@ class MangaScreen(
                 if (successState.mergedData == null) {
                     screenModel.openMangaFolder(screenModel.source, screenModel.manga)
                 } else {
-                    mergedMangaAction(
-                        context,
-                        navigator,
-                        successState.mergedData,
-                        action = { _, _, manga, source -> screenModel.openMangaFolder(source, manga) },
-                        titleRes = KMR.strings.action_open_folder,
-                    )
+                    scope.launchIO {
+                        mergedMangaAction(
+                            context,
+                            navigator,
+                            successState.mergedData,
+                            action = { _, _, manga, source -> screenModel.openMangaFolder(source, manga) },
+                            titleRes = KMR.strings.action_open_folder,
+                        )
+                    }
                 }
+                Unit
             }
                 .takeIf { successState.source !is StubSource },
             onRelatedMangasScreenClick = {
@@ -512,15 +518,17 @@ class MangaScreen(
                     if (successState.mergedData == null) {
                         screenModel.source?.let { browseSource(navigator, it, screenModel.useNewSourceNavigation) }
                     } else {
-                        mergedMangaAction(
-                            context,
-                            navigator,
-                            successState.mergedData,
-                            action = { _, nav, _, source ->
-                                source?.let { browseSource(nav, it, screenModel.useNewSourceNavigation) }
-                            },
-                            titleRes = MR.strings.browse,
-                        )
+                        scope.launchIO {
+                            mergedMangaAction(
+                                context,
+                                navigator,
+                                successState.mergedData,
+                                action = { _, nav, _, source ->
+                                    source?.let { browseSource(nav, it, screenModel.useNewSourceNavigation) }
+                                },
+                                titleRes = MR.strings.browse,
+                            )
+                        }
                     }
                     // KMK <--
                 } else {
@@ -996,7 +1004,7 @@ class MangaScreen(
         navigator.push(MetadataViewScreen(manga.id, manga.source, seedColor?.toArgb()))
     }
 
-    private fun mergedMangaAction(
+    private suspend fun mergedMangaAction(
         context: Context,
         navigator: Navigator,
         mergedMangaData: MergedMangaData,
@@ -1011,24 +1019,26 @@ class MangaScreen(
             .filterNot { it.source == MERGED_SOURCE_ID }
             .map { manga -> manga to sourceManager.getOrStub(manga.source) }
         // KMK <--
-        MaterialAlertDialogBuilder(context)
-            .setTitle(titleRes.getString(context))
-            .setSingleChoiceItems(
-                Array(mergedMangaAndSources.size) { index ->
+        withUIContext {
+            MaterialAlertDialogBuilder(context)
+                .setTitle(titleRes.getString(context))
+                .setSingleChoiceItems(
+                    Array(mergedMangaAndSources.size) { index ->
+                        // KMK -->
+                        mergedMangaAndSources[index].second.toString()
+                        // KMK <--
+                    },
+                    -1,
+                ) { dialog, index ->
+                    dialog.dismiss()
                     // KMK -->
-                    mergedMangaAndSources[index].second.toString()
+                    val (manga, source) = mergedMangaAndSources[index]
+                    action(context, navigator, manga, source as? HttpSource)
                     // KMK <--
-                },
-                -1,
-            ) { dialog, index ->
-                dialog.dismiss()
-                // KMK -->
-                val (manga, source) = mergedMangaAndSources[index]
-                action(context, navigator, manga, source as? HttpSource)
-                // KMK <--
-            }
-            .setNegativeButton(MR.strings.action_cancel.getString(context), null)
-            .show()
+                }
+                .setNegativeButton(MR.strings.action_cancel.getString(context), null)
+                .show()
+        }
     }
 
     // KMK -->

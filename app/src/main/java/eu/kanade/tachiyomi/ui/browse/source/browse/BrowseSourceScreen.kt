@@ -37,7 +37,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import eu.kanade.core.util.ifSourcesLoaded
 import eu.kanade.presentation.browse.BrowseSourceContent
 import eu.kanade.presentation.browse.MissingSourceScreen
 import eu.kanade.presentation.browse.components.BrowseSourceToolbar
@@ -105,11 +104,6 @@ data class BrowseSourceScreen(
 
     @Composable
     override fun Content() {
-        if (!ifSourcesLoaded()) {
-            LoadingScreen()
-            return
-        }
-
         val screenModel = rememberScreenModel {
             BrowseSourceScreenModel(
                 sourceId = sourceId,
@@ -134,16 +128,18 @@ data class BrowseSourceScreen(
         val context = LocalContext.current
         // SY <--
 
-        // KMK -->
-        screenModel.source.let {
-            // KMK <--
-            if (it is StubSource) {
-                MissingSourceScreen(
-                    source = it,
-                    navigateUp = navigateUp,
-                )
-                return
-            }
+        val source = state.source
+        if (source == null) {
+            LoadingScreen()
+            return
+        }
+
+        if (source is StubSource) {
+            MissingSourceScreen(
+                source = source,
+                navigateUp = navigateUp,
+            )
+            return
         }
 
         val scope = rememberCoroutineScope()
@@ -153,16 +149,16 @@ data class BrowseSourceScreen(
 
         val onHelpClick = { uriHandler.openUri(LocalSource.HELP_URL) }
         val onWebViewClick = f@{
-            val source = screenModel.source as? HttpSource ?: return@f
+            val httpSource = source as? HttpSource ?: return@f
             // KMK -->
             // An extension that fails to give its URL would crash the app
-            val url = source.getHomeUrlOrNull() ?: return@f
+            val url = httpSource.getHomeUrlOrNull() ?: return@f
             // KMK <--
             navigator.push(
                 WebViewScreen(
                     url = /* KMK --> */ url /* KMK <-- */,
-                    initialTitle = source.name,
-                    sourceId = source.id,
+                    initialTitle = httpSource.name,
+                    sourceId = httpSource.id,
                 ),
             )
         }
@@ -176,23 +172,23 @@ data class BrowseSourceScreen(
         }
         // KMK <--
 
-        LaunchedEffect(screenModel.source) {
+        LaunchedEffect(source) {
             // KMK -->
-            assistUrl = (screenModel.source as? HttpSource)?.getHomeUrlOrNull()
+            assistUrl = (source as? HttpSource)?.getHomeUrlOrNull()
             // KMK <--
         }
 
         // KMK -->
         // Komikku's MangaDex, which the follows need, not the extension's own source kept when building it failed
-        val isMangaDex = screenModel.source.getMainSource<MangaDex>() != null
+        val isMangaDex = source.getMainSource<MangaDex>() != null
         // KMK <--
 
         // KMK -->
         val mangaList = screenModel.mangaPagerFlowFlow.collectAsLazyPagingItems()
 
         val isHentaiEnabled: Boolean = Injekt.get<ExhPreferences>().isHentaiEnabled.get()
-        val isConfigurableSource = screenModel.source.anyIs<ConfigurableSource>() ||
-            (screenModel.source.isEhBasedSource() && isHentaiEnabled)
+        val isConfigurableSource = source.anyIs<ConfigurableSource>() ||
+            (source.isEhBasedSource() && isHentaiEnabled)
         // KMK <--
 
         Scaffold(
@@ -225,11 +221,11 @@ data class BrowseSourceScreen(
                         BrowseSourceToolbar(
                             searchQuery = state.toolbarQuery,
                             onSearchQueryChange = screenModel::setToolbarQuery,
-                            source = screenModel.source,
+                            source = source,
                             displayMode = screenModel.displayMode
                                 // KMK -->
                                 .takeIf {
-                                    !screenModel.source.isEhBasedSource() || !screenModel.ehentaiBrowseDisplayMode
+                                    !source.isEhBasedSource() || !screenModel.ehentaiBrowseDisplayMode
                                 },
                             // KMK <--
                             onDisplayModeChange = { screenModel.displayMode = it },
@@ -240,9 +236,9 @@ data class BrowseSourceScreen(
                             onToggleIncognito = screenModel::toggleIncognitoMode,
                             onSettingsClick = {
                                 when {
-                                    screenModel.source.isEhBasedSource() && isHentaiEnabled ->
+                                    source.isEhBasedSource() && isHentaiEnabled ->
                                         navigator.push(SettingsEhScreen)
-                                    screenModel.source.anyIs<ConfigurableSource>() ->
+                                    source.anyIs<ConfigurableSource>() ->
                                         navigator.push(SourcePreferencesScreen(sourceId))
                                     else -> {}
                                 }
@@ -280,7 +276,7 @@ data class BrowseSourceScreen(
                                 Text(text = stringResource(MR.strings.popular))
                             },
                         )
-                        if (screenModel.source.supportsLatest) {
+                        if (source.supportsLatest) {
                             FilterChip(
                                 selected = state.listing == Listing.Latest,
                                 onClick = {
@@ -354,7 +350,7 @@ data class BrowseSourceScreen(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         ) { paddingValues ->
             BrowseSourceContent(
-                source = screenModel.source,
+                source = source,
                 mangaList = mangaList,
                 columns = screenModel.getColumnsPreference(LocalConfiguration.current.orientation),
                 // SY -->
