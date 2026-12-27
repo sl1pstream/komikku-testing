@@ -21,8 +21,11 @@ import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SearchScreenModel
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SourceFilter
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.coroutines.TimeoutCancellationException // KMK --> // KMK <--
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.i18n.kmk.KMR // KMK --> // KMK <--
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.i18n.stringResource // KMK --> // KMK <--
 import tachiyomi.domain.source.model.Source as DomainSource
 
 @Composable
@@ -167,7 +170,16 @@ internal fun GlobalSearchContent(
                             )
                         }
                         is SearchItemResult.Error -> {
-                            GlobalSearchErrorResultItem(message = result.throwable.message)
+                            // KMK -->
+                            // A timeout is not a broken source: show it in its own words instead of the raw
+                            // coroutine message ("Timed out waiting for 30000 ms").
+                            val message = if (result.throwable is TimeoutCancellationException) {
+                                stringResource(KMR.strings.global_search_source_timeout)
+                            } else {
+                                result.throwable.message
+                            }
+                            GlobalSearchErrorResultItem(message = message)
+                            // KMK <--
                         }
                     }
                 }

@@ -14,8 +14,10 @@ import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.CancellationException // KMK --> // KMK <--
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException // KMK --> // KMK <--
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout // KMK --> // KMK <--
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.util.QuerySanitizer.sanitize
@@ -39,6 +42,15 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds // KMK --> // KMK <--
+
+// KMK -->
+/** Per-source request budget, started once a permit is held; below the shared OkHttp call timeout. */
+private val SEARCH_TIMEOUT = 30.seconds
+
+/** Bound the amount of manga metadata and covers retained from one source. */
+private const val MAX_RESULTS_PER_SOURCE = 100
+// KMK <--
 
 abstract class SearchScreenModel(
     initialState: State = State(),
@@ -231,13 +243,26 @@ abstract class SearchScreenModel(
                     }
 
                     try {
+                        // KMK -->
                         val page = withContext(coroutineDispatcher) {
-                            source.getSearchManga(1, query.sanitize(), source.getFilterList())
+                            // The deadline starts only once the dispatcher gives this source a slot, so the time
+                            // it spends queued behind other sources does not count against its budget.
+                            withTimeout(SEARCH_TIMEOUT) {
+                                source.getSearchManga(1, query.sanitize(), source.getFilterList())
+                            }
                         }
+                        // KMK <--
+
+                        // KMK -->
+                        if (!isActive) return@async
+                        // KMK <--
 
                         val titles = page.mangas
                             .map { it.toDomainManga(source.id) }
                             .distinctBy { it.url }
+                            // KMK -->
+                            .take(MAX_RESULTS_PER_SOURCE)
+                            // KMK <--
                             .let { networkToLocalManga(it) }
 
                         if (isActive) {
@@ -245,6 +270,16 @@ abstract class SearchScreenModel(
                             results.send(source to SearchItemResult.Success(titles))
                             // KMK <--
                         }
+                    } catch (e: TimeoutCancellationException) {
+                        // KMK -->
+                        if (isActive) {
+                            results.send(source to SearchItemResult.Error(e))
+                        }
+                        // KMK <--
+                    } catch (e: CancellationException) {
+                        // KMK -->
+                        throw e
+                        // KMK <--
                         // KMK -->
                         // Throwable, not Exception: an Error from an extension (TODO(), a class missing from the app)
                         // would fail the whole search and crash the app. A cancelled search sends nothing, as before.
