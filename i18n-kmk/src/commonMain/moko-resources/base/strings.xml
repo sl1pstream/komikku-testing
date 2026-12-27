@@ -502,4 +502,7 @@
     <string name="achievement_ultimate_eternal_library_desc">Have 2,000 manga in your library.</string>
     <string name="achievement_secret_pineapple_title">Pineapple King</string>
     <string name="achievement_secret_pineapple_desc">Find the hidden pineapple.</string>
+    <!-- KMK -> -->
+    <string name="tracker_status_considering">Considering</string>
+    <!-- KMK <- -->
 </resources>
