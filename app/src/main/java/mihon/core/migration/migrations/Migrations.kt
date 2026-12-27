@@ -58,8 +58,8 @@ val migrations: List<Migration>
         DisabledRepoMigration(),
         SyncPrefKeyMigration(),
         ChapterUrlHashMigration(),
-        DiscordAccountsPrivateKeyMigration(),
         ComickTrackerIdMigration(),
+        DiscordAccountsPrivateKeyMigration(),
         // KMK <--
         InstallationIdMigration(),
     )
