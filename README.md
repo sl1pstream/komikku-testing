@@ -15,12 +15,13 @@ single installable APK, so they can be tested together before any of them is mer
 
 | Item | Value |
 | --- | --- |
-| Latest merge | `5d86cb8573` -> ... -> `f0458e36b7` — clean rebuild on `master`: all 16 feature/fix branches merged in order (`fix/aboutlibraries-release-test`, `fix/backup-restore`, `fix/sync-include-all-favorites`, `fix/global-search-resilience`, `feat/covers-in-storage-dir`, `feat/download-custom-range`, `feat/shizuku-uninstall`, `feat/keep-alive-service`, `feat/floating-navbar`, `feat/rich-share-cards`, `feat/reading-recap`, `feat/achievements`, `feat/tracker-ordering`, `feat/mangabaka-tracker-clean`, `feat/comick-tracker`, `feat/local-tracker`), then `fix/startup` (new suspend API) last. Follow-up compile fix: `37c875cdad` (integration). Latest merge: `459091566a` — all 9 branches refreshed against `master` (`69e708a6c7`) and merged into integration (`fix/global-search-resilience`, `fix/aboutlibraries-release-test`, `feat/tracker-ordering`, `feat/mangabaka-tracker-clean`, `feat/local-tracker`, `feat/keep-alive-service`, `feat/download-custom-range`, `feat/covers-in-storage-dir`, `feat/comick-tracker`); tracker-order follow-up `0a1956cba7` remains included |
+| Latest merge | `5d86cb8573` -> ... -> `f0458e36b7` — clean rebuild on `master`: all 16 feature/fix branches merged in order (`fix/aboutlibraries-release-test`, `fix/backup-restore`, `fix/sync-include-all-favorites`, `fix/global-search-resilience`, `feat/covers-in-storage-dir`, `feat/download-custom-range`, `feat/shizuku-uninstall`, `feat/keep-alive-service`, `feat/floating-navbar`, `feat/rich-share-cards`, `feat/reading-recap`, `feat/achievements`, `feat/tracker-ordering`, `feat/mangabaka-tracker-clean`, `feat/comick-tracker`, `feat/local-tracker`), then `fix/startup` (new suspend API) last. Follow-up compile fix: `37c875cdad` (integration). Latest merge: `459091566a` — all 9 branches refreshed against `master` (`69e708a6c7`) and merged into integration (`fix/global-search-resilience`, `fix/aboutlibraries-release-test`, `feat/tracker-ordering`, `feat/mangabaka-tracker-clean`, `feat/local-tracker`, `feat/keep-alive-service`, `feat/download-custom-range`, `feat/covers-in-storage-dir`, `feat/comick-tracker`); tracker-order follow-up `0a1956cba7` remains included. Newest merge: `384f1747bc` — `feat/library-merged-filter` (Library Filter tab "Merged titles" filter); `master` `69e708a6c7` was already merged |
 | Local additions | One integration-only commit, `37c875cdad`: compile fixes for the new suspend API (SyncService duplicate import, `installedExtensionsFlow.first()`, `SourceManager.sources.first()`, restored `isNsfwForDiscord`) |
-| Branch state | Integration rebuilt from `master` (`69e708a6c7`). All local `feat/*` and `fix/*` branches are merged, plus the origin-only branches `feat/comick-tracker`, `feat/covers-in-storage-dir`, `feat/download-custom-range`, `feat/keep-alive-service`, `feat/local-tracker`, `feat/mangabaka-tracker-clean`, `feat/tracker-ordering`, `fix/aboutlibraries-release-test` and `fix/global-search-resilience`. Branch tips are local only; nothing was pushed. Pre-rebuild state saved as `backup/pre-remerge-integration-720ff8506f` |
+| Branch state | Integration rebuilt from `master` (`69e708a6c7`). All local `feat/*` and `fix/*` branches are merged (including `feat/library-merged-filter`), plus the origin-only branches `feat/comick-tracker`, `feat/covers-in-storage-dir`, `feat/download-custom-range`, `feat/keep-alive-service`, `feat/local-tracker`, `feat/mangabaka-tracker-clean`, `feat/tracker-ordering`, `fix/aboutlibraries-release-test` and `fix/global-search-resilience`. Branch tips are local only; nothing was pushed. Pre-rebuild state saved as `backup/pre-remerge-integration-720ff8506f` |
 | Base | `master` at `69e708a6c7`, level with upstream `komikku-app/komikku` (`fix(logging): Close the log file while idle...`, `#2128`). The Mihon suspend-API commits are not on upstream `master` yet; they arrive through `fix/startup` |
-| Branches | 17 merged: 8 local branches (`feat/achievements`, `feat/floating-navbar`, `feat/reading-recap`, `feat/rich-share-cards`, `feat/shizuku-uninstall`, `fix/backup-restore`, `fix/startup`, `fix/sync-include-all-favorites`) and 9 that exist only on `origin` (listed above); `backup/*` excluded |
+| Branches | 18 merged: 9 local branches (`feat/achievements`, `feat/floating-navbar`, `feat/library-merged-filter`, `feat/reading-recap`, `feat/rich-share-cards`, `feat/shizuku-uninstall`, `fix/backup-restore`, `fix/startup`, `fix/sync-include-all-favorites`) and 9 that exist only on `origin` (listed above); `backup/*` excluded |
 | Search | Upstream global-search fixes are in `master`; the fork's `fix/global-search-resilience` adds a 30 s per-source deadline that starts once the request gets an IO slot, a 100-result cap, no database writes for a cancelled search, and a localized timeout message. Upstream's `catch (Throwable)` still applies |
+| Library filter | Filter tab has a "Merged titles" tri-state filter (All / Only / Exclude) for library entries using the Merge feature (`source == MERGED_SOURCE_ID`); it counts toward the active-filter badge. Implemented on `feat/library-merged-filter` |
 | Trackers | MangaBaka, Comick and Local all registered in one `trackers` list; user-configurable tracker order included, and the Library filter Tracked section follows the same order. MangaBaka uses total chapters only for completed/cancelled series and follows the account's default list for new entries; Comick keeps imported decimal ratings |
 | Recommendations | "See Recommendations" includes optional ComicK catalogue recommendations and MangaBaka similar titles (novel rows filtered); sources work for tracked and untracked manga when enabled |
 | Share cards | Rich image share cards included, with Settings > Appearance > Share card options; saving a card asks for storage permission on Android 9 and older |
@@ -56,6 +57,7 @@ branch and update this section if it drifts.
 | `feat/shizuku-uninstall` | Silent extension uninstalls via Shizuku (port from Kahon); shows a toast when an install is already active or Shizuku is not ready |
 | `feat/download-custom-range` | Custom chapter range downloading from the manga screen Download menu (port from Yokai/TachiyomiJ2K) |
 | `feat/reading-recap` | Reading Recap stories + Statistics charts/backfill events (`50.sqm`, `51.sqm` and `52.sqm`); chunks bulk manga/track ID queries to stay under the SQLite bind limit; asks for storage permission before saving a page on Android 9 and older |
+| `feat/library-merged-filter` | Library Filter tab: "Merged titles" tri-state filter (All / Only / Exclude) for merged library entries |
 | `fix/startup` | Mihon suspend-API commits (`Load extensions off the main thread`, `Wait for extensions to load before the list is propagated`, `Make the source manager surface suspend`), merged last because it changes the shared source/extension API |
 
 Conceptually the branch is just:
@@ -80,11 +82,12 @@ master  (upstream, 69e708a6c7)
   ├─ merge feat/local-tracker              ← tracker files: all three kept
   ├─ merge fix/startup                     ← ComickPagingSource conflict: kept the clean tracker version
   ├─ fix(integration): compile issues from clean branch remerge
+  ├─ merge feat/library-merged-filter
   └─ docs: integration README
        = integration/search-trackers
 ```
 
-The 8 local branches are on the current `master` (`69e708a6c7`). The 9 origin-only branches
+The 9 local branches are on the current `master` (`69e708a6c7`). The 9 origin-only branches
 are merged from their `origin/*` tips because no local branch exists for them; their changes
 are combined with current `master` in these merge commits.
 
