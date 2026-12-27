@@ -29,6 +29,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.SectionCard
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import java.time.YearMonth
 import java.util.Locale
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
@@ -40,6 +41,7 @@ fun StatsScreenContent(
     // KMK -->
     onOpenRecap: (RecapPeriod) -> Unit = {},
     onMangaClick: (Long) -> Unit = {},
+    onMonthSelected: (YearMonth?) -> Unit = {},
     // KMK <--
 ) {
     LazyColumn(
@@ -62,7 +64,13 @@ fun StatsScreenContent(
         }
         // KMK -->
         item {
-            MonthlyBarChartCard(state.monthlySeries, state.mangaById, onMangaClick)
+            MonthlyBarChartCard(
+                buckets = state.monthlySeries,
+                mangaById = state.mangaById,
+                onMangaClick = onMangaClick,
+                selectedMonth = state.selectedMonth,
+                onMonthSelected = onMonthSelected,
+            )
         }
         item {
             ActivityHeatmapCard(state.dailySeries)

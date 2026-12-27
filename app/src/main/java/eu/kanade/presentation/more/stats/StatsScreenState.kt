@@ -9,6 +9,7 @@ import tachiyomi.domain.history.model.MonthBucket
 import tachiyomi.domain.history.model.PeriodRecap
 import tachiyomi.domain.history.model.ReadDurationByManga
 import tachiyomi.domain.manga.model.Manga
+import java.time.YearMonth
 
 sealed interface StatsScreenState {
     @Immutable
@@ -27,6 +28,7 @@ sealed interface StatsScreenState {
         val dailySeries: List<DayBucket> = emptyList(),
         val mangaById: ImmutableMap<Long, Manga> = persistentMapOf(),
         val readDurationByManga: List<ReadDurationByManga> = emptyList(),
+        val selectedMonth: YearMonth? = null,
         // KMK <--
     ) : StatsScreenState
 }

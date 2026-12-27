@@ -66,6 +66,7 @@ class StatsScreen : Screen() {
                 // KMK -->
                 onOpenRecap = { period -> navigator.push(RecapStoryScreen(period.key())) },
                 onMangaClick = { mangaId -> navigator.push(MangaScreen(mangaId)) },
+                onMonthSelected = screenModel::setSelectedMonth,
                 // KMK <--
             )
         }
