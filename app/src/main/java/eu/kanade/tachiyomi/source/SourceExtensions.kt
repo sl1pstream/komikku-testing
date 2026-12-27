@@ -9,6 +9,7 @@ import exh.log.xLogE
 import exh.source.EH_PACKAGE
 import exh.source.LOCAL_SOURCE_PACKAGE
 import exh.source.isEhBasedSource
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.domain.source.service.SourceManager
@@ -118,7 +119,7 @@ suspend fun Source?.isNsfw(mangaId: Long? = null): Boolean {
         // No children means the lookup failed (errors become an empty list) or the merge is broken
         return children.isEmpty() || children.any { it.isNsfw() }
     }
-    val sourceUsed = Injekt.get<ExtensionManager>().installedExtensionsFlow.value
+    val sourceUsed = Injekt.get<ExtensionManager>().installedExtensionsFlow.first()
         .find { ext -> ext.sources.any { it.id == this.id } }
         ?: return true
     return sourceUsed.isNsfw
