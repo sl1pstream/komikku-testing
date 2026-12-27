@@ -117,6 +117,9 @@ internal fun PreferenceItem(
                             }
                         }
                     },
+                    // KMK -->
+                    footer = item.footer,
+                    // KMK <--
                 )
             }
             is Preference.PreferenceItem.BasicListPreference -> {

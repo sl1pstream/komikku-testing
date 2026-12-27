@@ -162,6 +162,10 @@ fun MangaScreen(
 
     // For top action menu
     onShareClicked: (() -> Unit)?,
+    // KMK -->
+    onShareCardClicked: () -> Unit,
+    onDownloadCardClicked: () -> Unit,
+    // KMK <--
     onDownloadActionClicked: ((DownloadAction) -> Unit)?,
     onEditCategoryClicked: (() -> Unit)?,
     onEditFetchIntervalClicked: (() -> Unit)?,
@@ -239,6 +243,10 @@ fun MangaScreen(
             onSearch = onSearch,
             onCoverClicked = onCoverClicked,
             onShareClicked = onShareClicked,
+            // KMK -->
+            onShareCardClicked = onShareCardClicked,
+            onDownloadCardClicked = onDownloadCardClicked,
+            // KMK <--
             onDownloadActionClicked = onDownloadActionClicked,
             onEditCategoryClicked = onEditCategoryClicked,
             onEditIntervalClicked = onEditFetchIntervalClicked,
@@ -302,6 +310,10 @@ fun MangaScreen(
             onSearch = onSearch,
             onCoverClicked = onCoverClicked,
             onShareClicked = onShareClicked,
+            // KMK -->
+            onShareCardClicked = onShareCardClicked,
+            onDownloadCardClicked = onDownloadCardClicked,
+            // KMK <--
             onDownloadActionClicked = onDownloadActionClicked,
             onEditCategoryClicked = onEditCategoryClicked,
             onEditIntervalClicked = onEditFetchIntervalClicked,
@@ -375,6 +387,10 @@ private fun MangaScreenSmallImpl(
 
     // For top action menu
     onShareClicked: (() -> Unit)?,
+    // KMK -->
+    onShareCardClicked: () -> Unit,
+    onDownloadCardClicked: () -> Unit,
+    // KMK <--
     onDownloadActionClicked: ((DownloadAction) -> Unit)?,
     onEditCategoryClicked: (() -> Unit)?,
     onEditIntervalClicked: (() -> Unit)?,
@@ -483,6 +499,10 @@ private fun MangaScreenSmallImpl(
                 navigateUp = navigateUp,
                 onClickFilter = onFilterClicked,
                 onClickShare = onShareClicked,
+                // KMK -->
+                onClickShareCard = onShareCardClicked,
+                onClickDownloadCard = onDownloadCardClicked,
+                // KMK <--
                 onClickDownload = onDownloadActionClicked,
                 onClickEditCategory = onEditCategoryClicked,
                 onClickRefresh = onRefresh,
@@ -863,6 +883,10 @@ private fun MangaScreenLargeImpl(
 
     // For top action menu
     onShareClicked: (() -> Unit)?,
+    // KMK -->
+    onShareCardClicked: () -> Unit,
+    onDownloadCardClicked: () -> Unit,
+    // KMK <--
     onDownloadActionClicked: ((DownloadAction) -> Unit)?,
     onEditCategoryClicked: (() -> Unit)?,
     onEditIntervalClicked: (() -> Unit)?,
@@ -962,6 +986,10 @@ private fun MangaScreenLargeImpl(
                 navigateUp = navigateUp,
                 onClickFilter = onFilterButtonClicked,
                 onClickShare = onShareClicked,
+                // KMK -->
+                onClickShareCard = onShareCardClicked,
+                onClickDownloadCard = onDownloadCardClicked,
+                // KMK <--
                 onClickDownload = onDownloadActionClicked,
                 onClickEditCategory = onEditCategoryClicked,
                 onClickRefresh = onRefresh,

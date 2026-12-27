@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.di
 import android.app.Application
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.connections.service.ConnectionsPreferences
+import eu.kanade.domain.share.service.ShareCardPreferences // KMK --> // KMK <--
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.domain.track.service.TrackPreferences
@@ -54,6 +55,9 @@ class PreferenceModule(val app: Application) : InjektModule {
         // KMK -->
         addSingletonFactory {
             HistoryPreferences(get())
+        }
+        addSingletonFactory {
+            ShareCardPreferences(get())
         }
         // KMK <--
         addSingletonFactory {
