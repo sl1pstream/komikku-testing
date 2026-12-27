@@ -2,9 +2,12 @@ package eu.kanade.presentation.more.stats
 
 import androidx.compose.runtime.Immutable
 import eu.kanade.presentation.more.stats.data.StatsData
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 import tachiyomi.domain.history.model.DayBucket
 import tachiyomi.domain.history.model.MonthBucket
 import tachiyomi.domain.history.model.PeriodRecap
+import tachiyomi.domain.manga.model.Manga
 
 sealed interface StatsScreenState {
     @Immutable
@@ -21,6 +24,7 @@ sealed interface StatsScreenState {
         val yearRecap: PeriodRecap? = null,
         val monthlySeries: List<MonthBucket> = emptyList(),
         val dailySeries: List<DayBucket> = emptyList(),
+        val mangaById: ImmutableMap<Long, Manga> = persistentMapOf(),
         // KMK <--
     ) : StatsScreenState
 }
