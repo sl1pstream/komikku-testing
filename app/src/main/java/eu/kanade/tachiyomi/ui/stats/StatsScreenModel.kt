@@ -37,6 +37,7 @@ import tachiyomi.source.local.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 
 class StatsScreenModel(
@@ -209,4 +210,12 @@ class StatsScreenModel(
     fun toggleReadManga() {
         _allRead.value = !_allRead.value
     }
+
+    // KMK -->
+    fun setSelectedMonth(month: YearMonth?) {
+        mutableState.update { state ->
+            if (state is StatsScreenState.Success) state.copy(selectedMonth = month) else state
+        }
+    }
+    // KMK <--
 }

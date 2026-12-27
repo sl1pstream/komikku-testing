@@ -23,6 +23,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.SectionCard
 import tachiyomi.presentation.core.i18n.stringResource
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -59,6 +61,8 @@ fun LazyItemScope.MonthlyBarChartCard(
     buckets: List<MonthBucket>,
     mangaById: Map<Long, Manga> = emptyMap(),
     onMangaClick: (Long) -> Unit = {},
+    selectedMonth: YearMonth? = null,
+    onMonthSelected: (YearMonth?) -> Unit = {},
 ) {
     if (buckets.isEmpty()) return
     val primary = MaterialTheme.colorScheme.primary
@@ -66,12 +70,18 @@ fun LazyItemScope.MonthlyBarChartCard(
     val density = LocalDensity.current
     val max = buckets.maxOfOrNull { it.finishedChapters } ?: 0
     val axisMax = niceAxisMax(max)
-    var selected by remember { mutableStateOf<MonthBucket?>(null) }
-    var displayed by remember { mutableStateOf<MonthBucket?>(null) }
+    var displayed by remember {
+        mutableStateOf(buckets.find { it.yearMonth == selectedMonth })
+    }
+    LaunchedEffect(selectedMonth) {
+        selectedMonth?.let { month ->
+            buckets.find { it.yearMonth == month }?.let { displayed = it }
+        }
+    }
     val barAlphas = buckets.map { bucket ->
-        val isSelected = selected?.yearMonth == bucket.yearMonth
+        val isSelected = selectedMonth == bucket.yearMonth
         animateFloatAsState(
-            targetValue = if (selected != null && !isSelected) 0.3f else 1f,
+            targetValue = if (selectedMonth != null && !isSelected) 0.3f else 1f,
             animationSpec = tween(durationMillis = 220),
             label = "monthlyBarAlpha",
         )
@@ -111,16 +121,15 @@ fun LazyItemScope.MonthlyBarChartCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(110.dp)
-                            .pointerInput(buckets) {
+                            .pointerInput(buckets, selectedMonth) {
                                 detectTapGestures { offset ->
                                     val slotWidth = size.width / buckets.size
                                     val index = (offset.x / slotWidth).toInt().coerceIn(0, buckets.lastIndex)
                                     val tapped = buckets[index]
-                                    if (tapped.yearMonth == selected?.yearMonth) {
-                                        selected = null
+                                    if (tapped.yearMonth == selectedMonth) {
+                                        onMonthSelected(null)
                                     } else {
-                                        selected = tapped
-                                        displayed = tapped
+                                        onMonthSelected(tapped.yearMonth)
                                     }
                                 }
                             },
@@ -165,7 +174,7 @@ fun LazyItemScope.MonthlyBarChartCard(
             }
             // KMK -->
             AnimatedVisibility(
-                visible = selected != null,
+                visible = selectedMonth != null,
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut(),
             ) {
