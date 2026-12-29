@@ -70,14 +70,17 @@ fun LazyItemScope.MonthlyBarChartCard(
     val density = LocalDensity.current
     val max = buckets.maxOfOrNull { it.finishedChapters } ?: 0
     val axisMax = niceAxisMax(max)
-    var displayed by remember {
-        mutableStateOf(buckets.find { it.yearMonth == selectedMonth })
+    // KMK -->
+    // Resolve the selected bucket in the same composition so the expand animation
+    // starts from the full width (vertical reveal, not diagonal). Keep the last
+    // bucket only for the exit animation after the selection is cleared.
+    val selectedBucket = buckets.find { it.yearMonth == selectedMonth }
+    var lastBucket by remember { mutableStateOf<MonthBucket?>(null) }
+    LaunchedEffect(selectedBucket) {
+        selectedBucket?.let { lastBucket = it }
     }
-    LaunchedEffect(selectedMonth) {
-        selectedMonth?.let { month ->
-            buckets.find { it.yearMonth == month }?.let { displayed = it }
-        }
-    }
+    val displayed = selectedBucket ?: lastBucket
+    // KMK <--
     val barAlphas = buckets.map { bucket ->
         val isSelected = selectedMonth == bucket.yearMonth
         animateFloatAsState(
