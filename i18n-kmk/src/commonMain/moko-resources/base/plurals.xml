@@ -8,4 +8,8 @@
         <item quantity="one">%1$d chapter</item>
         <item quantity="other">%1$d chapters</item>
     </plurals>
+    <plurals name="recap_series_finished_count">
+        <item quantity="one">%1$d series finished</item>
+        <item quantity="other">%1$d series finished</item>
+    </plurals>
 </resources>
