@@ -5,17 +5,25 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.DisabledByDefault
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -28,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import dev.icerock.moko.resources.StringResource
@@ -46,6 +55,7 @@ import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryGroup
 import tachiyomi.domain.library.model.LibrarySort
+import tachiyomi.domain.library.model.StaleTimeUnit
 import tachiyomi.domain.library.model.sort
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
@@ -185,6 +195,9 @@ private fun ColumnScope.FilterPage(
     CategoriesFilter(
         libraryPreferences = screenModel.libraryPreferences,
         categories = categories,
+    )
+    StaleFilter(
+        libraryPreferences = screenModel.libraryPreferences,
     )
     // KMK <--
 
@@ -518,5 +531,137 @@ private fun CategoriesFilter(
             Text(stringResource(MR.strings.action_edit))
         }
     }
+}
+
+@Composable
+private fun StaleFilter(
+    libraryPreferences: LibraryPreferences,
+) {
+    val filterStalePreference = libraryPreferences.filterStale
+    val filterStale by filterStalePreference.collectAsState()
+    val staleAmount by libraryPreferences.filterStaleAmount.collectAsState()
+    val staleUnit by libraryPreferences.filterStaleUnit.collectAsState()
+
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+    if (showDialog) {
+        StaleFilterDialog(
+            initialAmount = staleAmount,
+            initialUnit = staleUnit,
+            onDismissRequest = { showDialog = false },
+            onConfirm = { amount, unit ->
+                libraryPreferences.filterStaleAmount.set(amount)
+                libraryPreferences.filterStaleUnit.set(unit)
+                showDialog = false
+            },
+        )
+    }
+
+    Row(
+        modifier = Modifier
+            .clickable {
+                filterStalePreference.set(
+                    when (filterStale) {
+                        TriState.DISABLED -> TriState.ENABLED_IS
+                        TriState.ENABLED_IS -> TriState.ENABLED_NOT
+                        TriState.ENABLED_NOT -> TriState.DISABLED
+                    },
+                )
+            }
+            .fillMaxWidth()
+            .padding(horizontal = SettingsItemsPaddings.Horizontal),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        Icon(
+            imageVector = when (filterStale) {
+                TriState.DISABLED -> Icons.Rounded.CheckBoxOutlineBlank
+                TriState.ENABLED_IS -> Icons.Rounded.CheckBox
+                TriState.ENABLED_NOT -> Icons.Rounded.DisabledByDefault
+            },
+            contentDescription = null,
+            tint = if (filterStale == TriState.DISABLED) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.primary
+            },
+        )
+        Text(
+            text = stringResource(KMR.strings.action_filter_stale),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = { showDialog = true }) {
+            Text(stringResource(MR.strings.action_edit))
+        }
+    }
+}
+
+@Composable
+private fun StaleFilterDialog(
+    initialAmount: Int,
+    initialUnit: StaleTimeUnit,
+    onDismissRequest: () -> Unit,
+    onConfirm: (amount: Int, unit: StaleTimeUnit) -> Unit,
+) {
+    var amountText by remember { mutableStateOf(initialAmount.toString()) }
+    var selectedUnit by remember { mutableStateOf(initialUnit) }
+    val amount = amountText.toIntOrNull() ?: 0
+    val canConfirm = amount > 0
+
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = { Text(text = stringResource(KMR.strings.stale_filter_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { input ->
+                        amountText = input.filter { it.isDigit() }.take(5)
+                    },
+                    label = { Text(text = stringResource(KMR.strings.stale_filter_no_new_chapter)) },
+                    isError = !canConfirm,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StaleTimeUnit.entries.forEach { unit ->
+                        FilterChip(
+                            selected = selectedUnit == unit,
+                            onClick = { selectedUnit = unit },
+                            label = {
+                                Text(
+                                    text = stringResource(
+                                        when (unit) {
+                                            StaleTimeUnit.DAYS -> KMR.strings.stale_filter_unit_days
+                                            StaleTimeUnit.WEEKS -> KMR.strings.stale_filter_unit_weeks
+                                            StaleTimeUnit.MONTHS -> KMR.strings.stale_filter_unit_months
+                                            StaleTimeUnit.YEARS -> KMR.strings.stale_filter_unit_years
+                                        },
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = canConfirm,
+                onClick = { onConfirm(amount, selectedUnit) },
+            ) {
+                Text(text = stringResource(MR.strings.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text(text = stringResource(MR.strings.action_cancel))
+            }
+        },
+    )
 }
 // KMK <--

@@ -8,6 +8,7 @@ import tachiyomi.domain.library.model.GroupLibraryMode
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryGroup
 import tachiyomi.domain.library.model.LibrarySort
+import tachiyomi.domain.library.model.StaleTimeUnit
 import tachiyomi.domain.manga.model.Manga
 
 class LibraryPreferences(
@@ -136,6 +137,21 @@ class LibraryPreferences(
     val filterCategoriesInclude: Preference<Set<String>> = preferenceStore.getStringSet(FILTER_LIBRARY_CATEGORIES_INCLUDE_PREF_KEY, emptySet())
 
     val filterCategoriesExclude: Preference<Set<String>> = preferenceStore.getStringSet(FILTER_LIBRARY_CATEGORIES_EXCLUDE_PREF_KEY, emptySet())
+
+    val filterStale: Preference<TriState> = preferenceStore.getEnum(
+        "pref_filter_library_stale",
+        TriState.DISABLED,
+    )
+
+    val filterStaleAmount: Preference<Int> = preferenceStore.getInt(
+        "pref_filter_library_stale_amount",
+        30,
+    )
+
+    val filterStaleUnit: Preference<StaleTimeUnit> = preferenceStore.getEnum(
+        "pref_filter_library_stale_unit",
+        StaleTimeUnit.DAYS,
+    )
     // KMK <--
 
     fun filterTracking(id: Int): Preference<TriState> = preferenceStore.getEnum(

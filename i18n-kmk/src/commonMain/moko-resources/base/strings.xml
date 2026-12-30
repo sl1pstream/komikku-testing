@@ -94,6 +94,13 @@
     <string name="action_display_source_badge">Source icon</string>
     <string name="action_display_language_icon">Use language icon</string>
     <string name="pref_library_filter_categories_details">Entries in excluded categories will not be shown even if they are also in included categories.</string>
+    <string name="action_filter_stale">Stale</string>
+    <string name="stale_filter_title">Stale filter</string>
+    <string name="stale_filter_no_new_chapter">No new chapter for</string>
+    <string name="stale_filter_unit_days">Days</string>
+    <string name="stale_filter_unit_weeks">Weeks</string>
+    <string name="stale_filter_unit_months">Months</string>
+    <string name="stale_filter_unit_years">Years</string>
     <string name="updating">Updating</string>
     <string name="pref_show_empty_categories_search">Show empty categories during search/filtering</string>
     <string name="pref_fetch_manga_metadata_on_add">Fetch metadata when adding to library</string>
