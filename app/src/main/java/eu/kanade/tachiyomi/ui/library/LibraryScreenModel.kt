@@ -107,6 +107,7 @@ import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryGroup
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.model.LibrarySort
+import tachiyomi.domain.library.model.StaleTimeUnit
 import tachiyomi.domain.library.model.sort
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetIdsOfFavoriteMangaWithMetadata
@@ -130,6 +131,7 @@ import tachiyomi.source.local.LocalSource
 import tachiyomi.source.local.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.time.ZonedDateTime
 import kotlin.random.Random
 import tachiyomi.domain.source.model.Source as DomainSource
 
@@ -350,6 +352,7 @@ class LibraryScreenModel(
                 // SY <--
                 // KMK -->
                 prefs.filterMerged,
+                prefs.filterStale,
                 // KMK <--
                 *trackFilters.values.toTypedArray(),
             )
@@ -450,6 +453,15 @@ class LibraryScreenModel(
         val filterCategories = preferences.filterCategories
         // KMK -->
         val filterMerged = preferences.filterMerged
+        val filterStale = preferences.filterStale
+        val staleCutoff = if (filterStale != TriState.DISABLED) {
+            staleCutoffMillis(
+                preferences.filterStaleAmount.coerceAtLeast(1),
+                preferences.filterStaleUnit,
+            )
+        } else {
+            0L
+        }
         // KMK <--
 
         val isNotLoggedInAnyTrack = trackingFilter.isEmpty()
@@ -541,6 +553,12 @@ class LibraryScreenModel(
         val filterFnMerged: (LibraryItem) -> Boolean = {
             applyFilter(filterMerged) { it.libraryManga.manga.source == MERGED_SOURCE_ID }
         }
+        val filterFnStale: (LibraryItem) -> Boolean = { item ->
+            applyFilter(filterStale) {
+                val latestUpload = item.libraryManga.latestUpload
+                latestUpload > 0 && latestUpload <= staleCutoff
+            }
+        }
         // KMK <--
 
         return fastFilter {
@@ -556,10 +574,24 @@ class LibraryScreenModel(
                 // SY <--
                 // KMK -->
                 filterFnCategories(it) &&
-                filterFnMerged(it)
+                filterFnMerged(it) &&
+                filterFnStale(it)
             // KMK <--
         }
     }
+
+    // KMK -->
+    private fun staleCutoffMillis(amount: Int, unit: StaleTimeUnit): Long {
+        val now = ZonedDateTime.now()
+        val cutoff = when (unit) {
+            StaleTimeUnit.DAYS -> now.minusDays(amount.toLong())
+            StaleTimeUnit.WEEKS -> now.minusWeeks(amount.toLong())
+            StaleTimeUnit.MONTHS -> now.minusMonths(amount.toLong())
+            StaleTimeUnit.YEARS -> now.minusYears(amount.toLong())
+        }
+        return cutoff.toInstant().toEpochMilli()
+    }
+    // KMK <--
 
     private suspend fun List<LibraryItem>.applyGrouping(
         categories: List<Category>,
@@ -766,6 +798,9 @@ class LibraryScreenModel(
             libraryPreferences.useLangIcon.changes(),
             libraryPreferences.filterCategories.changes(),
             libraryPreferences.filterMerged.changes(),
+            libraryPreferences.filterStale.changes(),
+            libraryPreferences.filterStaleAmount.changes(),
+            libraryPreferences.filterStaleUnit.changes(),
             // KMK <--
         ) {
             ItemPreferences(
@@ -789,6 +824,9 @@ class LibraryScreenModel(
                 useLangIcon = it[14] as Boolean,
                 filterCategories = it[15] as Boolean,
                 filterMerged = it[16] as TriState,
+                filterStale = it[17] as TriState,
+                filterStaleAmount = it[18] as Int,
+                filterStaleUnit = it[19] as StaleTimeUnit,
             )
         }
     }
@@ -1746,6 +1784,9 @@ class LibraryScreenModel(
         // KMK -->
         val filterCategories: Boolean,
         val filterMerged: TriState,
+        val filterStale: TriState,
+        val filterStaleAmount: Int,
+        val filterStaleUnit: StaleTimeUnit,
         // KMK <--
     )
 

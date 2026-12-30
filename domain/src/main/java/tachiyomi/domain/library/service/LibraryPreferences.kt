@@ -8,6 +8,7 @@ import tachiyomi.domain.library.model.GroupLibraryMode
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryGroup
 import tachiyomi.domain.library.model.LibrarySort
+import tachiyomi.domain.library.model.StaleTimeUnit
 import tachiyomi.domain.manga.model.Manga
 
 class LibraryPreferences(
@@ -140,6 +141,21 @@ class LibraryPreferences(
     val filterMerged: Preference<TriState> = preferenceStore.getEnum(
         "pref_filter_library_merged",
         TriState.DISABLED,
+    )
+
+    val filterStale: Preference<TriState> = preferenceStore.getEnum(
+        "pref_filter_library_stale",
+        TriState.DISABLED,
+    )
+
+    val filterStaleAmount: Preference<Int> = preferenceStore.getInt(
+        "pref_filter_library_stale_amount",
+        30,
+    )
+
+    val filterStaleUnit: Preference<StaleTimeUnit> = preferenceStore.getEnum(
+        "pref_filter_library_stale_unit",
+        StaleTimeUnit.DAYS,
     )
     // KMK <--
 
