@@ -102,7 +102,7 @@ import android.graphics.Color as AndroidColor
 
 private fun pageDurationMs(page: RecapStoryPage): Long = when (page) {
     RecapStoryPage.OPENER -> 4_500L
-    RecapStoryPage.MOST_READ, RecapStoryPage.COMPLETED -> 6_500L
+    RecapStoryPage.MOST_READ -> 6_500L
     RecapStoryPage.CARD -> Long.MAX_VALUE
     else -> 6_000L
 }
@@ -122,7 +122,6 @@ private fun pageSettleMs(page: RecapStoryPage): Long {
 
 /** The title whose cover accents [page] (seed color + backdrop). */
 private fun relevantMangaId(page: RecapStoryPage, recap: PeriodRecap): Long? = when (page) {
-    RecapStoryPage.COMPLETED -> recap.completedMangaIds.firstOrNull()
     RecapStoryPage.KEPT_UP -> recap.keptUpMangaIds.firstOrNull()
     else -> recap.rankedTitles.firstOrNull()?.mangaId
 }
@@ -643,6 +642,5 @@ fun RecapStoryContent(
 private val backdropPages = setOf(
     RecapStoryPage.OPENER,
     RecapStoryPage.MOST_READ,
-    RecapStoryPage.COMPLETED,
     RecapStoryPage.CARD,
 )

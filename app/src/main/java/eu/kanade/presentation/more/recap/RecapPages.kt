@@ -196,7 +196,7 @@ fun RecapNumbersPage(data: RecapStoryData, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        SummaryStats(recap)
+        SummaryStats(recap, showSeriesFinished = true)
         val previous = data.previous
         if (previous != null && previous.finishedChapters > 0) {
             Spacer(Modifier.height(24.dp))
@@ -381,36 +381,6 @@ fun RecapTastePage(data: RecapStoryData, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-fun RecapCompletedPage(data: RecapStoryData, modifier: Modifier = Modifier) {
-    val ids = data.recap.completedMangaIds
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        PageTitle(stringResource(KMR.strings.recap_series_finished))
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = ids.size.toString(),
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-        )
-        Spacer(Modifier.height(24.dp))
-        ids.take(9).chunked(3).forEach { rowIds ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                rowIds.forEach { mangaId ->
-                    data.mangaById[mangaId]?.let { manga ->
-                        MangaCover.Book(data = manga.asMangaCover(), modifier = Modifier.width(92.dp))
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-    }
-}
-
 /**
  * Short numeric stat as its own tile: value on top, label underneath.
  *
@@ -510,7 +480,7 @@ private fun SummaryHeadline(period: RecapPeriod) {
  * while the final card showed a different 1x3 row.
  */
 @Composable
-private fun SummaryStats(recap: PeriodRecap) {
+private fun SummaryStats(recap: PeriodRecap, showSeriesFinished: Boolean = false) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         progress.animateTo(1f, tween(durationMillis = 900))
@@ -571,6 +541,19 @@ private fun SummaryStats(recap: PeriodRecap) {
                     .fillMaxHeight()
                     .fadeInOnAppear(delayMs = 330),
             )
+        }
+        if (showSeriesFinished) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                StatTile(
+                    label = stringResource(KMR.strings.recap_series_finished),
+                    value = recap.completedMangaIds.size.toString(),
+                    hero = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .fadeInOnAppear(delayMs = 440),
+                )
+            }
         }
     }
 }
@@ -815,7 +798,6 @@ fun RecapPageContent(
         RecapStoryPage.MOST_READ -> RecapMostReadPage(data, modifier)
         RecapStoryPage.TOP_FIVE -> RecapTopFivePage(data, modifier)
         RecapStoryPage.TASTE -> RecapTastePage(data, modifier)
-        RecapStoryPage.COMPLETED -> RecapCompletedPage(data, modifier)
         RecapStoryPage.RHYTHM -> RecapRhythmPage(data, modifier)
         RecapStoryPage.HABITS -> RecapHabitsPage(data, modifier)
         RecapStoryPage.KEPT_UP -> RecapKeptUpPage(data, modifier)
