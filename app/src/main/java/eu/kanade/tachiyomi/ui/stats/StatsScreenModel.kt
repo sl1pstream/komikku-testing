@@ -12,12 +12,14 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.recap.buildRecapMangaData
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import tachiyomi.domain.history.interactor.GetHistoryEvents
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
 import tachiyomi.domain.history.interactor.GetTotalReadDurationByManga
@@ -30,7 +32,6 @@ import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_NON_R
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.GetReadMangaNotInLibraryView
-import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.model.Track
 import tachiyomi.source.local.isLocal
@@ -51,7 +52,6 @@ class StatsScreenModel(
     // KMK -->
     private val getHistoryEvents: GetHistoryEvents = Injekt.get(),
     private val getManga: GetManga = Injekt.get(),
-    private val sourceManager: SourceManager = Injekt.get(),
     // KMK <--
     // SY -->
     private val getReadMangaNotInLibraryView: GetReadMangaNotInLibraryView = Injekt.get(),
@@ -117,14 +117,15 @@ class StatsScreenModel(
             // KMK -->
             val readingEvents = readingEventsDeferred.await()
             val zone = ZoneId.systemDefault()
-            val (recapMangaInfos, fetchedMangaById) = buildRecapMangaData(
-                distinctLibraryManga,
-                readingEvents,
-                getManga,
-                sourceManager,
-            )
-            val today = LocalDate.now(zone)
-            val statsRecap = ReadingRecapCalculator.calculateStats(readingEvents, recapMangaInfos, zone, today)
+            val (fetchedMangaById, statsRecap) = withContext(Dispatchers.Default) {
+                val today = LocalDate.now(zone)
+                val (recapMangaInfos, mangaById) = buildRecapMangaData(
+                    distinctLibraryManga,
+                    readingEvents,
+                    getManga,
+                )
+                mangaById to ReadingRecapCalculator.calculateStats(readingEvents, recapMangaInfos, zone, today)
+            }
             val recapMonth = statsRecap.monthRecap.takeIf { !it.isEmpty }
             val recapYear = statsRecap.yearRecap.takeIf { !it.isEmpty }
             val monthlySeries = statsRecap.monthlySeries

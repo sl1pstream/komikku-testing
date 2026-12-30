@@ -20,7 +20,9 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import okhttp3.CacheControl
 import okhttp3.Call
@@ -65,7 +67,9 @@ class MangaCoverFetcher(
     private val coverFileLazy: Lazy<File?>,
     private val customCoverFileLazy: Lazy<File>,
     private val diskCacheKeyLazy: Lazy<String>,
-    private val sourceLazy: Lazy<HttpSource?>,
+    // KMK -->
+    private val sourceId: Long,
+    // KMK <--
     private val callFactoryLazy: Lazy<Call.Factory>,
     private val imageLoader: ImageLoader,
 ) : Fetcher {
@@ -75,6 +79,25 @@ class MangaCoverFetcher(
     private val uiPreferences = Injekt.get<UiPreferences>()
     private val themeCoverBased = uiPreferences.themeCoverBased.get()
     private val preloadLibraryColor = uiPreferences.preloadLibraryColor.get()
+    private val sourceManager: SourceManager by injectLazy()
+    private var resolvedSource: HttpSource? = null
+
+    /**
+     * Resolves the source for this cover, waiting briefly for source initialization when
+     * it is still in progress. Covers fetched on a cold start then still use the source's
+     * client (auth headers/interceptors) instead of blocking the screen that shows them.
+     */
+    private suspend fun resolveSource(): HttpSource? {
+        resolvedSource?.let { return it }
+        sourceManager.get(sourceId)?.let {
+            resolvedSource = it as? HttpSource
+            return resolvedSource
+        }
+        withTimeoutOrNull(SOURCE_INIT_WAIT_MS) {
+            sourceManager.isInitialized.first { it }
+        }
+        return (sourceManager.get(sourceId) as? HttpSource).also { resolvedSource = it }
+    }
     // KMK <--
 
     private val diskCacheKey: String
@@ -211,8 +234,9 @@ class MangaCoverFetcher(
     }
 
     private suspend fun executeNetworkRequest(): Response {
-        val client = sourceLazy.value?.client ?: callFactoryLazy.value
-        val response = client.newCall(newRequest()).await()
+        val source = resolveSource()
+        val client = source?.client ?: callFactoryLazy.value
+        val response = client.newCall(newRequest(source)).await()
         if (!response.isSuccessful && response.code != HTTP_NOT_MODIFIED) {
             response.close()
             throw IOException(response.message)
@@ -220,11 +244,11 @@ class MangaCoverFetcher(
         return response
     }
 
-    private fun newRequest(): Request {
+    private fun newRequest(source: HttpSource?): Request {
         val request = Request.Builder().apply {
             url(url!!)
 
-            val sourceHeaders = sourceLazy.value?.headers
+            val sourceHeaders = source?.headers
             if (sourceHeaders != null) {
                 headers(sourceHeaders)
             }
@@ -444,7 +468,6 @@ class MangaCoverFetcher(
     ) : Fetcher.Factory<Manga> {
 
         private val coverCache: CoverCache by injectLazy()
-        private val sourceManager: SourceManager by injectLazy()
 
         override fun create(data: Manga, options: Options, imageLoader: ImageLoader): Fetcher {
             return MangaCoverFetcher(
@@ -457,7 +480,9 @@ class MangaCoverFetcher(
                 coverFileLazy = lazy { coverCache.getCoverFile(data.thumbnailUrl) },
                 customCoverFileLazy = lazy { coverCache.getCustomCoverFile(data.id) },
                 diskCacheKeyLazy = lazy { imageLoader.components.key(data, options)!! },
-                sourceLazy = lazy { sourceManager.get(data.source) as? HttpSource },
+                // KMK -->
+                sourceId = data.source,
+                // KMK <--
                 callFactoryLazy = callFactoryLazy,
                 imageLoader = imageLoader,
             )
@@ -469,7 +494,6 @@ class MangaCoverFetcher(
     ) : Fetcher.Factory<MangaCover> {
 
         private val coverCache: CoverCache by injectLazy()
-        private val sourceManager: SourceManager by injectLazy()
 
         override fun create(data: MangaCover, options: Options, imageLoader: ImageLoader): Fetcher {
             return MangaCoverFetcher(
@@ -482,7 +506,9 @@ class MangaCoverFetcher(
                 coverFileLazy = lazy { coverCache.getCoverFile(data.url) },
                 customCoverFileLazy = lazy { coverCache.getCustomCoverFile(data.mangaId) },
                 diskCacheKeyLazy = lazy { imageLoader.components.key(data, options)!! },
-                sourceLazy = lazy { sourceManager.get(data.sourceId) as? HttpSource },
+                // KMK -->
+                sourceId = data.sourceId,
+                // KMK <--
                 callFactoryLazy = callFactoryLazy,
                 imageLoader = imageLoader,
             )
@@ -500,6 +526,8 @@ class MangaCoverFetcher(
         // KMK -->
         /** Maximum bytes to peek from the network response for cover metadata extraction. */
         private const val MAX_COVER_PEEK_BYTES = 5L * 1024 * 1024 // 5 MiB
+        /** Maximum time a cover request waits for source initialization on a cold start. */
+        private const val SOURCE_INIT_WAIT_MS = 5_000L
         // KMK <--
     }
 }
