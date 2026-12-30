@@ -209,6 +209,21 @@ object ReadingRecapCalculator {
         return periods.map { calculateFromDecorated(all, mangaInfos, groupByManga, it, zone) }
     }
 
+    /**
+     * Past months (strictly before [before], newest first) with counted reading
+     * activity, for the "Previous recaps" list.
+     */
+    fun activePastMonths(
+        events: List<HistoryEvent>,
+        zone: ZoneId,
+        before: YearMonth,
+    ): List<YearMonth> = counting(events)
+        .filter { it.finished || it.milliseconds > 0L }
+        .map { YearMonth.from(Instant.ofEpochMilli(it.readAt).atZone(zone)) }
+        .filter { it < before }
+        .distinct()
+        .sortedDescending()
+
     /** Month + year recaps and both chart series over a single decoration. */
     fun calculateStats(
         events: List<HistoryEvent>,

@@ -40,6 +40,7 @@ fun StatsScreenContent(
     paddingValues: PaddingValues,
     // KMK -->
     onOpenRecap: (RecapPeriod) -> Unit = {},
+    onOpenPastRecaps: () -> Unit = {},
     onMangaClick: (Long) -> Unit = {},
     onMonthSelected: (YearMonth?) -> Unit = {},
     // KMK <--
@@ -49,12 +50,13 @@ fun StatsScreenContent(
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
     ) {
         // KMK -->
-        if (state.monthRecap != null || state.yearRecap != null) {
+        if (state.monthRecap != null || state.yearRecap != null || state.pastRecapMonths.isNotEmpty()) {
             item {
                 RecapShelf(
                     monthRecap = state.monthRecap,
                     yearRecap = state.yearRecap,
                     onOpenRecap = onOpenRecap,
+                    onOpenPastRecaps = onOpenPastRecaps,
                 )
             }
         }

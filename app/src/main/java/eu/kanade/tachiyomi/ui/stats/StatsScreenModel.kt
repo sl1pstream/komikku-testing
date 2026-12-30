@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.recap.buildRecapMangaData
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -117,14 +118,18 @@ class StatsScreenModel(
             // KMK -->
             val readingEvents = readingEventsDeferred.await()
             val zone = ZoneId.systemDefault()
-            val (fetchedMangaById, statsRecap) = withContext(Dispatchers.Default) {
+            val (fetchedMangaById, statsRecap, pastRecapMonths) = withContext(Dispatchers.Default) {
                 val today = LocalDate.now(zone)
                 val (recapMangaInfos, mangaById) = buildRecapMangaData(
                     distinctLibraryManga,
                     readingEvents,
                     getManga,
                 )
-                mangaById to ReadingRecapCalculator.calculateStats(readingEvents, recapMangaInfos, zone, today)
+                Triple(
+                    mangaById,
+                    ReadingRecapCalculator.calculateStats(readingEvents, recapMangaInfos, zone, today),
+                    ReadingRecapCalculator.activePastMonths(readingEvents, zone, YearMonth.from(today)),
+                )
             }
             val recapMonth = statsRecap.monthRecap.takeIf { !it.isEmpty }
             val recapYear = statsRecap.yearRecap.takeIf { !it.isEmpty }
@@ -142,6 +147,7 @@ class StatsScreenModel(
                     // KMK -->
                     monthRecap = recapMonth,
                     yearRecap = recapYear,
+                    pastRecapMonths = pastRecapMonths.toImmutableList(),
                     monthlySeries = monthlySeries,
                     dailySeries = dailySeries,
                     mangaById = fetchedMangaById.toImmutableMap(),
