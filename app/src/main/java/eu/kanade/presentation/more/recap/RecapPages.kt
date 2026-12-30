@@ -543,17 +543,16 @@ private fun SummaryStats(recap: PeriodRecap, showSeriesFinished: Boolean = false
             )
         }
         if (showSeriesFinished) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                StatTile(
-                    label = stringResource(KMR.strings.recap_series_finished),
-                    value = recap.completedMangaIds.size.toString(),
-                    hero = true,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .fadeInOnAppear(delayMs = 440),
-                )
-            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = pluralStringResource(
+                    KMR.plurals.recap_series_finished_count,
+                    recap.completedMangaIds.size,
+                    recap.completedMangaIds.size,
+                ),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.fadeInOnAppear(delayMs = 440),
+            )
         }
     }
 }
