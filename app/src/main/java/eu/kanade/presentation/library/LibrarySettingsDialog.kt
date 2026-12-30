@@ -172,6 +172,11 @@ private fun ColumnScope.FilterPage(
         onClick = { screenModel.toggleFilter(LibraryPreferences::filterCompleted) },
     )
     // KMK -->
+    StaleFilter(
+        libraryPreferences = screenModel.libraryPreferences,
+    )
+    // KMK <--
+    // KMK -->
     // Custom intervals are enabled for all build types (no `isReleaseBuildType` gate)
     // KMK <--
     if (LibraryPreferences.MANGA_OUTSIDE_RELEASE_PERIOD in autoUpdateMangaRestrictions) {
@@ -195,9 +200,6 @@ private fun ColumnScope.FilterPage(
     CategoriesFilter(
         libraryPreferences = screenModel.libraryPreferences,
         categories = categories,
-    )
-    StaleFilter(
-        libraryPreferences = screenModel.libraryPreferences,
     )
     // KMK <--
 
