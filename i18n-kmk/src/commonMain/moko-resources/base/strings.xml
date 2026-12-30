@@ -280,6 +280,7 @@
     <string name="recap_no_data">No reading recorded in this period yet</string>
     <string name="recap_this_month">This month</string>
     <string name="recap_year_so_far">%1$s so far</string>
+    <string name="recap_previous">Previous recaps</string>
     <string name="recap_reading_activity">Reading activity</string>
     <string name="recap_chapters_per_month">Finished chapters per month</string>
     <string name="recap_month_finished_chapters">%1$d finished chapters</string>

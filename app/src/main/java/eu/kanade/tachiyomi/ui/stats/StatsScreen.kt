@@ -12,8 +12,10 @@ import eu.kanade.presentation.more.stats.StatsScreenContent
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
+import eu.kanade.tachiyomi.ui.recap.RecapHistoryScreen
 import eu.kanade.tachiyomi.ui.recap.RecapStoryScreen
 import kotlinx.collections.immutable.persistentListOf
+import tachiyomi.domain.history.model.RecapPeriod
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -60,11 +62,19 @@ class StatsScreen : Screen() {
                 return@Scaffold
             }
 
+            val successState = state as? StatsScreenState.Success ?: return@Scaffold
             StatsScreenContent(
-                state = state as? StatsScreenState.Success ?: return@Scaffold,
+                state = successState,
                 paddingValues = paddingValues,
                 // KMK -->
                 onOpenRecap = { period -> navigator.push(RecapStoryScreen(period.key())) },
+                onOpenPastRecaps = {
+                    navigator.push(
+                        RecapHistoryScreen(
+                            successState.pastRecapMonths.map { RecapPeriod.Month(it).key() },
+                        ),
+                    )
+                },
                 onMangaClick = { mangaId -> navigator.push(MangaScreen(mangaId)) },
                 onMonthSelected = screenModel::setSelectedMonth,
                 // KMK <--
