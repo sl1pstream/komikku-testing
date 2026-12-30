@@ -37,7 +37,6 @@ enum class RecapStoryPage {
     MOST_READ,
     TOP_FIVE,
     TASTE,
-    COMPLETED,
     RHYTHM,
     HABITS,
     KEPT_UP,
@@ -58,9 +57,6 @@ fun recapPagesFor(recap: PeriodRecap, isYear: Boolean): List<RecapStoryPage> {
     }
     if (recap.genres.isNotEmpty()) {
         pages += RecapStoryPage.TASTE
-    }
-    if (recap.completedMangaIds.isNotEmpty()) {
-        pages += RecapStoryPage.COMPLETED
     }
     pages += if (isYear) RecapStoryPage.HABITS else RecapStoryPage.RHYTHM
     if (recap.keptUpMangaIds.isNotEmpty()) {
