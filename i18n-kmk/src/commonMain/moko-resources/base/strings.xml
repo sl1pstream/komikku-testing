@@ -250,6 +250,7 @@
     <string name="pref_discord_show_discord_button_summary">Displays a button to join the Discord server</string>
     <!-- Recap -->
     <string name="recap">Recap</string>
+    <string name="recap_section">Recaps</string>
     <string name="recap_your_month">Your %1$s</string>
     <string name="recap_your_year">%1$s in reading</string>
     <string name="recap_chapters">Chapters</string>

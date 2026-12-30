@@ -45,7 +45,7 @@ fun LazyItemScope.RecapShelf(
         KMR.strings.recap_your_month,
         monthPeriod.yearMonth.month.getDisplayName(TextStyle.FULL, Locale.getDefault()),
     )
-    SectionCard(KMR.strings.recap) {
+    SectionCard(KMR.strings.recap_section) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
