@@ -196,8 +196,6 @@ fun RecapNumbersPage(data: RecapStoryData, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        SummaryHeadline(recap.period)
-        Spacer(Modifier.height(28.dp))
         SummaryStats(recap)
         val previous = data.previous
         if (previous != null && previous.finishedChapters > 0) {
