@@ -332,6 +332,7 @@ object SettingsAppearanceScreen : SearchableSettings {
         val floatingNavBar by uiPreferences.floatingNavBar.collectAsState()
         val floatingNavBarGlass by uiPreferences.floatingNavBarGlass.collectAsState()
         val floatingNavBarGlassBlur by uiPreferences.floatingNavBarGlassBlur.collectAsState()
+        val toastGlass by uiPreferences.toastGlass.collectAsState()
         // KMK <--
         return Preference.PreferenceGroup(
             stringResource(SYMR.strings.pref_category_navbar),
@@ -368,6 +369,11 @@ object SettingsAppearanceScreen : SearchableSettings {
                     valueString = "${floatingNavBarGlassBlur}dp",
                     enabled = floatingNavBar && floatingNavBarGlass,
                     onValueChanged = { uiPreferences.floatingNavBarGlassBlur.set(it) },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.toastGlass,
+                    title = stringResource(KMR.strings.pref_toast_glass),
+                    enabled = floatingNavBar && floatingNavBarGlass,
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.floatingNavBarCollapseOnScroll,

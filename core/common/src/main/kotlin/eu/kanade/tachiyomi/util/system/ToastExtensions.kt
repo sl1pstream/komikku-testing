@@ -30,6 +30,12 @@ fun Context.toast(
     duration: Int = Toast.LENGTH_SHORT,
     block: (Toast) -> Unit = {},
 ): Toast {
+    // KMK -->
+    if (GlassToast.enabled) {
+        GlassToast.show(text, duration)
+        return Toast.makeText(applicationContext, text.orEmpty(), duration)
+    }
+    // KMK <--
     return Toast.makeText(applicationContext, text.orEmpty(), duration).also {
         block(it)
         it.show()
