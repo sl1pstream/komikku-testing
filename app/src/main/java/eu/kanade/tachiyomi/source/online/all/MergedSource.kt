@@ -182,4 +182,20 @@ class MergedSource : HttpSource() {
     override val lang = "all"
     override val supportsLatest = false
     override val name = "MergedSource"
+
+    // KMK -->
+    /**
+     * Forward a cover request to the source that owns the cover.
+     * The merged source has no client of its own; this returns
+     * the child source that owns the cover (from the info entry).
+     */
+    suspend fun coverSource(mangaId: Long): HttpSource? {
+        val entries = getMergedReferencesById.await(mangaId)
+        if (entries.isEmpty()) return null
+        val infoMangaId = entries.firstOrNull { it.isInfoManga }?.mangaId
+        val entry = entries.firstOrNull { it.mangaId == infoMangaId } ?: entries.first()
+        val entryManga = entry.mangaId?.let { getManga.await(it) }
+        return sourceManager.getOrStub(entryManga?.source ?: entry.mangaSourceId) as? HttpSource
+    }
+    // KMK <--
 }

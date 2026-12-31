@@ -17,6 +17,8 @@ import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.coil.MangaCoverFetcher.Companion.USE_CUSTOM_COVER_KEY
 import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.source.online.all.MergedSource
+import exh.source.MERGED_SOURCE_ID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -468,7 +470,9 @@ class MangaCoverFetcher(
                 coverFileLazy = lazy { coverCache.getCoverFile(data.thumbnailUrl) },
                 customCoverFileLazy = lazy { coverCache.getCustomCoverFile(data.id) },
                 diskCacheKeyLazy = lazy { imageLoader.components.key(data, options)!! },
-                getSource = { sourceManager.get(data.source) as? HttpSource },
+                // KMK --> Forward merged covers to the source that owns them
+                getSource = { resolveCoverSource(sourceManager, data.source, data.id) },
+                // KMK <--
                 callFactoryLazy = callFactoryLazy,
                 imageLoader = imageLoader,
             )
@@ -493,7 +497,9 @@ class MangaCoverFetcher(
                 coverFileLazy = lazy { coverCache.getCoverFile(data.url) },
                 customCoverFileLazy = lazy { coverCache.getCustomCoverFile(data.mangaId) },
                 diskCacheKeyLazy = lazy { imageLoader.components.key(data, options)!! },
-                getSource = { sourceManager.get(data.sourceId) as? HttpSource },
+                // KMK --> Forward merged covers to the source that owns them
+                getSource = { resolveCoverSource(sourceManager, data.sourceId, data.mangaId) },
+                // KMK <--
                 callFactoryLazy = callFactoryLazy,
                 imageLoader = imageLoader,
             )
@@ -514,3 +520,18 @@ class MangaCoverFetcher(
         // KMK <--
     }
 }
+
+// KMK -->
+private suspend fun resolveCoverSource(
+    sourceManager: SourceManager,
+    sourceId: Long,
+    mangaId: Long,
+): HttpSource? {
+    val source = sourceManager.get(sourceId) as? HttpSource
+    return if (sourceId == MERGED_SOURCE_ID && source is MergedSource) {
+        source.coverSource(mangaId) ?: source
+    } else {
+        source
+    }
+}
+// KMK <--
