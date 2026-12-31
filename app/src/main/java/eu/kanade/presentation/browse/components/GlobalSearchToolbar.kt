@@ -42,6 +42,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.icons.FlagEmoji
 import java.util.Locale
 
 @Composable
@@ -209,7 +210,7 @@ fun GlobalSearchToolbar(
                                 }
                             }
                             DropdownMenuItem(
-                                text = { Text(text = label) },
+                                text = { Text(text = "${FlagEmoji.getEmojiLangFlag(language)} $label") },
                                 onClick = { onToggleLanguage(language) },
                                 leadingIcon = {
                                     Checkbox(
