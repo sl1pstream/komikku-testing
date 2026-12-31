@@ -55,12 +55,16 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.NavigatorDisposeBehavior
 import cafe.adriel.voyager.navigator.currentOrThrow
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.sync.SyncPreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppStateBanners
 import eu.kanade.presentation.components.DownloadedOnlyBannerBackgroundColor
+import eu.kanade.presentation.components.GlassToastHost
 import eu.kanade.presentation.components.IncognitoModeBannerBackgroundColor
 import eu.kanade.presentation.components.IndexingBannerBackgroundColor
 import eu.kanade.presentation.components.RestoringBannerBackgroundColor
@@ -102,6 +106,7 @@ import eu.kanade.tachiyomi.util.system.isDebugBuildType
 import eu.kanade.tachiyomi.util.system.isNavigationBarNeedsScrim
 import eu.kanade.tachiyomi.util.system.isPreviewBuildType
 import eu.kanade.tachiyomi.util.system.isReleaseBuildType
+import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.system.updaterEnabled
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import exh.debug.DebugToggles
@@ -242,6 +247,14 @@ class MainActivity : BaseActivity() {
             val syncingProgress by syncStatus.progress.collectAsState()
             val updatingProgress by libraryUpdateStatus.progress.collectAsState()
             // KMK <--
+            // KMK -->
+            // Glass-themed toasts: the app content is the haze source, so the toast pill can blur it
+            val uiPreferences = remember { Injekt.get<UiPreferences>() }
+            val toastGlass by uiPreferences.toastGlass.collectAsState()
+            val floatingNavBarGlass by uiPreferences.floatingNavBarGlass.collectAsState()
+            val useGlassToast = toastGlass && floatingNavBarGlass
+            val toastHazeState = remember { HazeState() }
+            // KMK <--
 
             val isSystemInDarkTheme = isSystemInDarkTheme()
             val statusBarBackgroundColor = when {
@@ -352,8 +365,16 @@ class MainActivity : BaseActivity() {
                             navigator = navigator,
                             modifier = Modifier
                                 .padding(contentPadding)
-                                .consumeWindowInsets(contentPadding),
+                                .consumeWindowInsets(contentPadding)
+                                // KMK -->
+                                .then(if (useGlassToast) Modifier.hazeSource(toastHazeState) else Modifier),
+                            // KMK <--
                         )
+
+                        // KMK -->
+                        // Glass-themed toasts
+                        GlassToastHost(hazeState = toastHazeState, glass = useGlassToast)
+                        // KMK <--
 
                         // Draw navigation bar scrim when needed
                         if (remember { isNavigationBarNeedsScrim() }) {
@@ -537,11 +558,12 @@ class MainActivity : BaseActivity() {
                 } catch (e: Exception) {
                     logcat(LogPriority.ERROR, e)
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(
-                            context,
+                        // KMK -->
+                        context.toast(
                             stringResource(KMR.strings.job_failed_schedule_update_check, stringResource(MR.strings.unknown_error)),
                             Toast.LENGTH_LONG,
-                        ).show()
+                        )
+                        // KMK <--
                     }
                 }
                 try {
@@ -551,11 +573,12 @@ class MainActivity : BaseActivity() {
                 } catch (e: Exception) {
                     logcat(LogPriority.ERROR, e)
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(
-                            context,
+                        // KMK -->
+                        context.toast(
                             stringResource(KMR.strings.job_failed_schedule_backup_check, stringResource(MR.strings.unknown_error)),
                             Toast.LENGTH_LONG,
-                        ).show()
+                        )
+                        // KMK <--
                     }
                 }
             }
