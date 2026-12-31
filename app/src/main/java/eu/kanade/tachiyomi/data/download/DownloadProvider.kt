@@ -327,6 +327,12 @@ class DownloadProvider(
                 add(it)
                 add("$it.cbz")
             }
+
+            // A source can add scanlator metadata to chapters after they were downloaded. Those
+            // existing folders have no scanlator prefix, so keep checking the no-scanlator names.
+            if (!chapterScanlator.isNullOrBlank()) {
+                addAll(getValidChapterDirNames(chapterName, null, chapterUrl))
+            }
             // KMK <--
         }
     }
