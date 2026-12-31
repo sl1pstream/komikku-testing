@@ -108,6 +108,9 @@ class GlobalSearchScreen(
                 // KMK -->
                 bulkFavoriteScreenModel = bulkFavoriteScreenModel,
                 hasPinnedSources = screenModel.hasPinnedSources(),
+                languageOptions = screenModel.getSearchLanguageOptions(),
+                onToggleLanguage = screenModel::toggleSearchLanguage,
+                onClearLanguages = screenModel::clearSearchLanguages,
                 // KMK <--
             )
         }

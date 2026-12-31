@@ -106,6 +106,11 @@ class SourcePreferences(
         SourceFilter.PinnedOnly,
     )
 
+    val globalSearchLanguages: Preference<Set<String>> = preferenceStore.getStringSet(
+        "global_search_languages",
+        emptySet(),
+    )
+
     val disabledRepos: Preference<Set<String>> = preferenceStore.getStringSet("disabled_repos", emptySet())
     // KMK <--
 

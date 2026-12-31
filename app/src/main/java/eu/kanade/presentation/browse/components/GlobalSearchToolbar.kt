@@ -13,7 +13,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -24,13 +28,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SourceFilter
+import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -52,6 +63,10 @@ fun GlobalSearchToolbar(
     toggleSelectionMode: () -> Unit,
     isRunning: Boolean,
     hasPinnedSources: Boolean,
+    languageOptions: List<String>,
+    selectedLanguages: Set<String>,
+    onToggleLanguage: (String) -> Unit,
+    onClearLanguages: () -> Unit,
     // KMK <--
 ) {
     Column(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {
@@ -144,6 +159,63 @@ fun GlobalSearchToolbar(
                     Text(text = stringResource(MR.strings.has_results))
                 },
             )
+
+            // KMK -->
+            if (!hideSourceFilter && languageOptions.isNotEmpty()) {
+                var languageMenuExpanded by remember { mutableStateOf(false) }
+                val context = LocalContext.current
+                Box {
+                    FilterChip(
+                        selected = selectedLanguages.isNotEmpty(),
+                        onClick = { languageMenuExpanded = true },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Language,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(FilterChipDefaults.IconSize),
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = if (selectedLanguages.isEmpty()) {
+                                    stringResource(KMR.strings.global_search_languages)
+                                } else {
+                                    "${stringResource(KMR.strings.global_search_languages)} (${selectedLanguages.size})"
+                                },
+                            )
+                        },
+                    )
+                    DropdownMenu(
+                        expanded = languageMenuExpanded,
+                        onDismissRequest = { languageMenuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(KMR.strings.global_search_all_languages)) },
+                            onClick = { onClearLanguages() },
+                            leadingIcon = {
+                                Checkbox(
+                                    checked = selectedLanguages.isEmpty(),
+                                    onCheckedChange = null,
+                                )
+                            },
+                        )
+                        languageOptions.forEach { language ->
+                            DropdownMenuItem(
+                                text = { Text(text = LocaleHelper.getSourceDisplayName(language, context)) },
+                                onClick = { onToggleLanguage(language) },
+                                leadingIcon = {
+                                    Checkbox(
+                                        checked = language in selectedLanguages,
+                                        onCheckedChange = null,
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            // KMK <--
         }
 
         HorizontalDivider()

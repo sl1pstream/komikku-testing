@@ -77,6 +77,11 @@ fun MigrateSearchScreen(
                     toggleSelectionMode = bulkFavoriteScreenModel::toggleSelectionMode,
                     isRunning = bulkFavoriteState.isRunning,
                     hasPinnedSources = hasPinnedSources,
+                    // Migration search has no language filter
+                    languageOptions = emptyList(),
+                    selectedLanguages = emptySet(),
+                    onToggleLanguage = {},
+                    onClearLanguages = {},
                     // KMK <--
                 )
             }
