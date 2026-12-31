@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -102,6 +103,11 @@ fun GlassToastHost(
                                     tint = null,
                                     blurRadius = floatingNavBarGlassBlur.dp,
                                 ),
+                            )
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
+                                CircleShape,
                             )
                     } else {
                         Modifier
