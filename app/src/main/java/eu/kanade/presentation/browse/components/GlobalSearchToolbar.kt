@@ -34,16 +34,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SourceFilter
-import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import java.util.Locale
 
 @Composable
 fun GlobalSearchToolbar(
@@ -163,7 +162,6 @@ fun GlobalSearchToolbar(
             // KMK -->
             if (!hideSourceFilter && languageOptions.isNotEmpty()) {
                 var languageMenuExpanded by remember { mutableStateOf(false) }
-                val context = LocalContext.current
                 Box {
                     FilterChip(
                         selected = selectedLanguages.isNotEmpty(),
@@ -201,8 +199,17 @@ fun GlobalSearchToolbar(
                             },
                         )
                         languageOptions.forEach { language ->
+                            val label = when (language) {
+                                "all" -> stringResource(MR.strings.multi_lang)
+                                "other" -> stringResource(MR.strings.other_source)
+                                else -> if (language.startsWith("custom|")) {
+                                    language.substringAfter("custom|")
+                                } else {
+                                    deviceLocalLanguageName(language)
+                                }
+                            }
                             DropdownMenuItem(
-                                text = { Text(text = LocaleHelper.getSourceDisplayName(language, context)) },
+                                text = { Text(text = label) },
                                 onClick = { onToggleLanguage(language) },
                                 leadingIcon = {
                                     Checkbox(
@@ -221,3 +228,18 @@ fun GlobalSearchToolbar(
         HorizontalDivider()
     }
 }
+
+// KMK -->
+/**
+ * Display name of a source language code in the device's own language, for example "ja" reads
+ * "Japanese" on an English device instead of the native "日本語".
+ */
+private fun deviceLocalLanguageName(lang: String): String {
+    val locale = when (lang) {
+        "zh-CN" -> Locale.forLanguageTag("zh-Hans")
+        "zh-TW" -> Locale.forLanguageTag("zh-Hant")
+        else -> Locale.forLanguageTag(lang)
+    }
+    return locale.getDisplayName(Locale.getDefault()).replaceFirstChar { it.uppercase() }
+}
+// KMK <--
