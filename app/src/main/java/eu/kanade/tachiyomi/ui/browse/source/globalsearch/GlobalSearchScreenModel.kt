@@ -23,9 +23,14 @@ class GlobalSearchScreenModel(
     }
 
     override suspend fun getEnabledSources(): List<Source> {
+        // KMK -->
+        val selectedLanguages = state.value.selectedLanguages
         return super.getEnabledSources()
             .filter {
-                state.value.sourceFilter != SourceFilter.PinnedOnly || /* KMK --> */ it.isPinned /* KMK <-- */
+                (state.value.sourceFilter != SourceFilter.PinnedOnly || it.isPinned) &&
+                    // An empty filter searches every language
+                    (selectedLanguages.isEmpty() || it.lang in selectedLanguages)
             }
+        // KMK <--
     }
 }

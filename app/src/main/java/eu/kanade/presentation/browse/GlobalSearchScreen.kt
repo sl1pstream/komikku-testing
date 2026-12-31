@@ -43,6 +43,9 @@ fun GlobalSearchScreen(
     // KMK -->
     bulkFavoriteScreenModel: BulkFavoriteScreenModel,
     hasPinnedSources: Boolean,
+    languageOptions: List<String>,
+    onToggleLanguage: (String) -> Unit,
+    onClearLanguages: () -> Unit,
     // KMK <--
 ) {
     // KMK -->
@@ -90,6 +93,10 @@ fun GlobalSearchScreen(
                     toggleSelectionMode = bulkFavoriteScreenModel::toggleSelectionMode,
                     isRunning = bulkFavoriteState.isRunning,
                     hasPinnedSources = hasPinnedSources,
+                    languageOptions = languageOptions,
+                    selectedLanguages = state.selectedLanguages,
+                    onToggleLanguage = onToggleLanguage,
+                    onClearLanguages = onClearLanguages,
                     // KMK <--
                 )
             }

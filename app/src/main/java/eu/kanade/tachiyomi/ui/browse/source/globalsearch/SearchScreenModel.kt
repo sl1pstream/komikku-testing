@@ -9,10 +9,14 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.util.ioCoroutineScope
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.Source
+import eu.kanade.tachiyomi.util.system.LocaleHelper
 import exh.log.xLogE
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.CancellationException // KMK --> // KMK <--
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +97,10 @@ abstract class SearchScreenModel(
 
     private var lastQuery: String? = null
     private var lastSourceFilter: SourceFilter? = null
+    // KMK -->
+    // The language filter the last search ran with
+    private var lastLanguageFilter: Set<String>? = null
+    // KMK <--
 
     protected var extensionFilter: String? = null
 
@@ -118,6 +126,11 @@ abstract class SearchScreenModel(
         screenModelScope.launch {
             preferences.globalSearchPinnedState.changes().collectLatest { state ->
                 mutableState.update { it.copy(sourceFilter = state) }
+            }
+        }
+        screenModelScope.launch {
+            preferences.globalSearchLanguages.changes().collectLatest { state ->
+                mutableState.update { it.copy(selectedLanguages = state.toImmutableSet()) }
             }
         }
         // KMK <--
@@ -158,6 +171,35 @@ abstract class SearchScreenModel(
             preferences.globalSearchPinnedState.set(SourceFilter.All)
         }
     }
+
+    /**
+     * The languages the search language filter can offer: the languages of the visible sources that the
+     * user has enabled and not hidden. Multi-language ("all") and "other" sources are offered the same way.
+     */
+    fun getSearchLanguageOptions(): List<String> {
+        return sourceManager.getVisibleSources()
+            .filter { it.lang in enabledLanguages && it.id !in disabledSourceIds }
+            .map { it.lang }
+            .distinct()
+            .sortedWith(Comparator { a, b -> LocaleHelper.comparator(a, b) })
+    }
+
+    /** Adds or removes [language] from the search language filter; an empty filter searches every language. */
+    fun toggleSearchLanguage(language: String) {
+        val current = preferences.globalSearchLanguages.get()
+        setSearchLanguages(if (language in current) current - language else current + language)
+    }
+
+    fun clearSearchLanguages() {
+        setSearchLanguages(emptySet())
+    }
+
+    private fun setSearchLanguages(languages: Set<String>) {
+        preferences.globalSearchLanguages.set(languages)
+        // Written now as well, so the search below already uses the new filter
+        mutableState.update { it.copy(selectedLanguages = languages.toImmutableSet()) }
+        search()
+    }
     // KMK <--
 
     private suspend fun getSelectedSources(): List<Source> {
@@ -193,14 +235,22 @@ abstract class SearchScreenModel(
     fun search() {
         val query = state.value.searchQuery
         val sourceFilter = state.value.sourceFilter
+        // KMK -->
+        val languageFilter = state.value.selectedLanguages
+        // KMK <--
 
         if (query.isNullOrBlank()) return
 
         val sameQuery = this.lastQuery == query
-        if (sameQuery && this.lastSourceFilter == sourceFilter) return
+        // KMK -->
+        if (sameQuery && this.lastSourceFilter == sourceFilter && this.lastLanguageFilter == languageFilter) return
+        // KMK <--
 
         this.lastQuery = query
         this.lastSourceFilter = sourceFilter
+        // KMK -->
+        this.lastLanguageFilter = languageFilter
+        // KMK <--
 
         searchJob?.cancel()
         // KMK -->
@@ -391,6 +441,8 @@ abstract class SearchScreenModel(
         // KMK -->
         // The search the items belong to
         val searchId: Int = 0,
+        // Languages chosen in the search language filter; empty means every language
+        val selectedLanguages: ImmutableSet<String> = persistentSetOf(),
         // KMK <--
     ) {
         val progress: Int = items.count { it.value !is SearchItemResult.Loading }

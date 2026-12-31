@@ -234,6 +234,8 @@
     <string name="saved_searches_delete">Saved Searches (Hold to delete)</string>
     <!-- Global search -->
     <string name="global_search_source_timeout">Source took too long to respond</string>
+    <string name="global_search_languages">Languages</string>
+    <string name="global_search_all_languages">All languages</string>
 
     <!-- Error Screen -->
     <string name="option_label_library_update_errors">Library update errors</string>
