@@ -176,8 +176,8 @@ abstract class SearchScreenModel(
      * The languages the search language filter can offer: the languages of the visible sources that the
      * user has enabled and not hidden. Multi-language ("all") and "other" sources are offered the same way.
      */
-    fun getSearchLanguageOptions(): List<String> {
-        return sourceManager.getVisibleSources()
+    fun getSearchLanguageOptions(): List<String> = runBlocking {
+        sourceManager.getVisibleSources()
             .filter { it.lang in enabledLanguages && it.id !in disabledSourceIds }
             .map { it.lang }
             .distinct()
