@@ -38,9 +38,9 @@ import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-// Same vertical offset the system uses for text toasts (toast_y_offset)
+// Clear the floating navigation bar: 12dp bottom margin + 64dp bar height + 8dp gap
 @Suppress("ConstPropertyName")
-private const val ToastBottomOffsetDp = 48
+private const val ToastAboveFloatingBarDp = 84
 
 @Suppress("ConstPropertyName")
 private const val ToastFadeMillis = 250
@@ -81,7 +81,7 @@ fun GlassToastHost(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(
-                    bottom = navigationBarBottom + ToastBottomOffsetDp.dp,
+                    bottom = navigationBarBottom + ToastAboveFloatingBarDp.dp,
                     start = 16.dp,
                     end = 16.dp,
                 ),
