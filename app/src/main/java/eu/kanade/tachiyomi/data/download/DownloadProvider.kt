@@ -264,7 +264,7 @@ class DownloadProvider(
                 // SY <--
             )
 
-        return buildList(2) {
+        return buildList {
             // Chapter name without hash (unable to handle duplicate
             // chapter names)
             add(chapterNameV1)
@@ -310,6 +310,53 @@ class DownloadProvider(
                 add(it)
                 add("$it.cbz")
             }
+
+            // KMK -->
+            // Older versions built the scanlator and chapter name separately. Keep recognizing
+            // those names across both filename preference settings.
+            val settingCombinations = listOf(false to false, false to true, true to false, true to true)
+            val splitNames = settingCombinations.flatMap { (disallowNonAscii, includeHash) ->
+                buildList {
+                    add(getSplitChapterDirName(chapterName, chapterScanlator, chapterUrl, disallowNonAscii, includeHash, true))
+                    if (!chapterScanlator.isNullOrBlank() && '/' !in chapterScanlator) {
+                        add(getSplitChapterDirName(chapterName, chapterScanlator, chapterUrl, disallowNonAscii, includeHash, false))
+                    }
+                }
+            }
+            splitNames.forEach {
+                add(it)
+                add("$it.cbz")
+            }
+            // KMK <--
         }
     }
+
+    // KMK -->
+    /** Returns the chapter directory name format used by versions that sanitized the scanlator and chapter separately. */
+    private fun getSplitChapterDirName(
+        chapterName: String,
+        chapterScanlator: String?,
+        chapterUrl: String,
+        disallowNonAsciiFilenames: Boolean,
+        includeChapterUrlHash: Boolean,
+        sanitizeScanlator: Boolean,
+    ): String {
+        val sanitizedChapterName = sanitizeChapterName(chapterName)
+        val dirName = buildString {
+            if (!chapterScanlator.isNullOrBlank()) {
+                append(if (sanitizeScanlator) DiskUtil.buildValidFilename(chapterScanlator) else chapterScanlator)
+                append('_')
+            }
+            append(
+                DiskUtil.buildValidFilename(
+                    sanitizedChapterName,
+                    DiskUtil.MAX_FILE_NAME_BYTES - 11,
+                    disallowNonAsciiFilenames,
+                ),
+            )
+            if (includeChapterUrlHash) append("_").append(md5(chapterUrl).take(6))
+        }
+        return dirName
+    }
+    // KMK <--
 }
