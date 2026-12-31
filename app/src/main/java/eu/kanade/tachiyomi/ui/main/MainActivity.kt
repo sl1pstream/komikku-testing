@@ -55,10 +55,13 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.NavigatorDisposeBehavior
 import cafe.adriel.voyager.navigator.currentOrThrow
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.sync.SyncPreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppStateBanners
 import eu.kanade.presentation.components.DownloadedOnlyBannerBackgroundColor
 import eu.kanade.presentation.components.GlassToastHost
@@ -244,6 +247,14 @@ class MainActivity : BaseActivity() {
             val syncingProgress by syncStatus.progress.collectAsState()
             val updatingProgress by libraryUpdateStatus.progress.collectAsState()
             // KMK <--
+            // KMK -->
+            // Glass-themed toasts: the app content is the haze source, so the toast pill can blur it
+            val uiPreferences = remember { Injekt.get<UiPreferences>() }
+            val toastGlass by uiPreferences.toastGlass.collectAsState()
+            val floatingNavBarGlass by uiPreferences.floatingNavBarGlass.collectAsState()
+            val useGlassToast = toastGlass && floatingNavBarGlass
+            val toastHazeState = remember { HazeState() }
+            // KMK <--
 
             val isSystemInDarkTheme = isSystemInDarkTheme()
             val statusBarBackgroundColor = when {
@@ -354,12 +365,15 @@ class MainActivity : BaseActivity() {
                             navigator = navigator,
                             modifier = Modifier
                                 .padding(contentPadding)
-                                .consumeWindowInsets(contentPadding),
+                                .consumeWindowInsets(contentPadding)
+                                // KMK -->
+                                .then(if (useGlassToast) Modifier.hazeSource(toastHazeState) else Modifier),
+                            // KMK <--
                         )
 
                         // KMK -->
                         // Glass-themed toasts
-                        GlassToastHost()
+                        GlassToastHost(hazeState = toastHazeState, glass = useGlassToast)
                         // KMK <--
 
                         // Draw navigation bar scrim when needed
