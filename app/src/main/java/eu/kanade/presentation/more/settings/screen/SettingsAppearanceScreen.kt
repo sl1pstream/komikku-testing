@@ -370,7 +370,7 @@ object SettingsAppearanceScreen : SearchableSettings {
                     valueRange = 0..32,
                     title = stringResource(KMR.strings.pref_floating_nav_bar_glass_blur),
                     valueString = "${floatingNavBarGlassBlur}dp",
-                    enabled = floatingNavBar && floatingNavBarStyle != FloatingNavBarStyle.NORMAL,
+                    enabled = floatingNavBar && floatingNavBarStyle == FloatingNavBarStyle.FROSTED,
                     onValueChanged = { uiPreferences.floatingNavBarGlassBlur.set(it) },
                 ),
                 Preference.PreferenceItem.SwitchPreference(

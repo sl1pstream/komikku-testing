@@ -19,9 +19,10 @@ import eu.kanade.domain.ui.model.FloatingNavBarStyle
  *
  * Normal returns the modifier untouched. Frosted blurs what is behind the surface through
  * [hazeState]. Liquid uses the refraction shader over [backdrop] where the device can draw it
- * (Android 13+): it bends what is behind the edge, magnifies toward the middle, adds a light
- * rim and tints the result. Without a backdrop or on older versions liquid falls back to the
- * frosted fill. Without a haze state (blur API unavailable) an opaque translucent tint is drawn.
+ * (Android 13+): it bends what is behind the edge, magnifies toward the middle and tints the
+ * result. Liquid glass has no blur of its own, like Morphe Manager. Without a
+ * backdrop or on older versions liquid falls back to the frosted fill with [blurRadius].
+ * Without a haze state (blur API unavailable) an opaque translucent tint is drawn.
  * Frosted glass has a thin outline; liquid glass has none, its edge only bends and lights.
  */
 @Composable
@@ -44,7 +45,7 @@ fun Modifier.glassSurface(
             shape = shape,
             backdrop = backdrop,
             density = density,
-            blur = blurRadius,
+            blur = 0.dp,
         )
     }
 
