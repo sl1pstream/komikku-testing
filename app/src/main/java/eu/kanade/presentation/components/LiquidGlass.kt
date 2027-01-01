@@ -65,7 +65,7 @@ private const val SATURATION = 1.24f
 private const val CONTRAST_TINT = 0.45f
 
 /** How much more the glass tints on a light page, so it stays distinguishable. */
-internal const val LIGHT_TINT_BOOST = 0.06f
+internal const val LIGHT_TINT_BOOST = 0.12f
 
 /**
  * How much a glass surface hides of the content under it, by what stands on it.
