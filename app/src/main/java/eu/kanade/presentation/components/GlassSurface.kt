@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
@@ -38,14 +39,17 @@ fun Modifier.glassSurface(
 
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val highlight = MaterialTheme.colorScheme.onSurface
+    val background = MaterialTheme.colorScheme.background
 
     if (style == FloatingNavBarStyle.LIQUID && backdrop != null && backdrop.canRefract() && supportsLiquidGlass()) {
         return Modifier.liquidGlassFill(
-            tint = surfaceColor.compositeOver(MaterialTheme.colorScheme.background),
+            tint = surfaceColor.compositeOver(background),
             shape = shape,
             backdrop = backdrop,
             density = density,
             blur = 0.dp,
+            // On a light page the clear glass needs a little more tint to stand out
+            tintBoost = if (background.luminance() >= 0.5f) LIGHT_TINT_BOOST else 0f,
         )
     }
 
