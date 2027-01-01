@@ -984,6 +984,9 @@ class LibraryScreenModel(
                                         chapter.url,
                                         mergedManga.ogTitle,
                                         mergedManga.source,
+                                        // KMK -->
+                                        chapterNumber = chapter.chapterNumber,
+                                        // KMK <--
                                     )
                             }
 
@@ -1005,6 +1008,9 @@ class LibraryScreenModel(
                                 manga.ogTitle,
                                 // SY <--
                                 manga.source,
+                                // KMK -->
+                                chapterNumber = chapter.chapterNumber,
+                                // KMK <--
                             )
                     }
                     .let { if (amount != null) it.take(amount) else it }
@@ -1034,6 +1040,9 @@ class LibraryScreenModel(
                                         chapter.url,
                                         mergedManga.ogTitle,
                                         mergedManga.source,
+                                        // KMK -->
+                                        chapterNumber = chapter.chapterNumber,
+                                        // KMK <--
                                     )
                             }
 
@@ -1055,6 +1064,9 @@ class LibraryScreenModel(
                                 manga.ogTitle,
                                 // SY <--
                                 manga.source,
+                                // KMK -->
+                                chapterNumber = chapter.chapterNumber,
+                                // KMK <--
                             )
                     }
                 downloadManager.downloadChapters(manga, chapters)

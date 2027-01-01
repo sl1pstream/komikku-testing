@@ -41,6 +41,9 @@ internal class DownloadPageLoader(
             manga.ogTitle,
             // SY <--
             source,
+            // KMK -->
+            dbChapter.chapter_number.toDouble(),
+            // KMK <--
         )
         return if (chapterPath?.isFile == true) {
             getPagesFromArchive(chapterPath)

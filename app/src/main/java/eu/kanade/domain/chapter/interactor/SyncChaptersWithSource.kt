@@ -126,6 +126,9 @@ class SyncChaptersWithSource(
                             manga.ogTitle,
                             // SY <--
                             manga.source,
+                            // KMK -->
+                            chapterNumber = dbChapter.chapterNumber,
+                            // KMK <--
                         )
 
                     if (shouldRenameChapter) {

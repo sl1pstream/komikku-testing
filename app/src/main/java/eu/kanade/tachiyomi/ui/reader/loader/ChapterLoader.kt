@@ -98,6 +98,9 @@ class ChapterLoader(
             dbChapter.url,
             /* SY --> */ manga.ogTitle, /* SY <-- */
             source,
+            // KMK -->
+            chapterNumber = dbChapter.chapter_number.toDouble(),
+            // KMK <--
         )
         return when {
             // SY -->
@@ -114,6 +117,9 @@ class ChapterLoader(
                     chapterUrl = chapter.chapter.url,
                     mangaTitle = manga.ogTitle,
                     sourceId = manga.source,
+                    // KMK -->
+                    chapterNumber = chapter.chapter.chapter_number.toDouble(),
+                    // KMK <--
                 )
                 when {
                     isMergedMangaDownloaded -> DownloadPageLoader(

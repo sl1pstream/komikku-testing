@@ -18,7 +18,16 @@ fun List<Chapter>.filterDownloaded(manga: Manga/* SY --> */, mangaMap: Map<Long,
     // SY -->
     return filter {
         val chapterManga = mangaMap?.get(it.mangaId) ?: manga
-        downloadCache.isChapterDownloaded(it.name, it.scanlator, it.url, chapterManga.ogTitle, chapterManga.source)
+        downloadCache.isChapterDownloaded(
+            it.name,
+            it.scanlator,
+            it.url,
+            chapterManga.ogTitle,
+            chapterManga.source,
+            // KMK -->
+            it.chapterNumber,
+            // KMK <--
+        )
     }
     // SY <--
 }

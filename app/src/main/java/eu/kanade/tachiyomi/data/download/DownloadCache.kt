@@ -163,6 +163,9 @@ class DownloadCache(
         chapterUrl: String,
         mangaTitle: String,
         sourceId: Long,
+        // KMK -->
+        chapterNumber: Double = -1.0,
+        // KMK <--
     ): Boolean {
         renewCache()
 
@@ -170,11 +173,19 @@ class DownloadCache(
         if (sourceDir != null) {
             val mangaDir = sourceDir.mangaDirs[provider.getMangaDirName(mangaTitle)]
             if (mangaDir != null) {
-                return provider.getValidChapterDirNames(
+                val validNames = provider.getValidChapterDirNames(
                     chapterName,
                     chapterScanlator,
                     chapterUrl,
-                ).any { it in mangaDir.chapterDirs }
+                )
+                if (validNames.any { it in mangaDir.chapterDirs }) return true
+
+                return provider.findLikelyChapterDirName(
+                    chapterName = chapterName,
+                    chapterUrl = chapterUrl,
+                    chapterNumber = chapterNumber,
+                    directoryNames = mangaDir.chapterDirs,
+                ) != null
             }
         }
         return false
