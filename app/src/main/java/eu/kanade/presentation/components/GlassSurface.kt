@@ -6,7 +6,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -17,10 +16,11 @@ import eu.kanade.domain.ui.model.FloatingNavBarStyle
 /**
  * Applies the selected glass style (frosted or liquid) to a surface.
  *
- * Normal returns the modifier untouched. Both glass styles blur what is behind the
- * surface through [hazeState]; liquid glass uses a lighter tint, a stronger blur with
- * noise, and a diagonal specular rim instead of the frosted style's flat outline.
- * Without a haze state (blur API unavailable) an opaque translucent tint is drawn.
+ * Normal returns the modifier untouched. Frosted blurs what is behind the surface through
+ * [hazeState]. Liquid uses the refraction shader over [backdrop] where the device can draw it
+ * (Android 13+): it bends what is behind the edge, magnifies toward the middle, adds a light
+ * rim and tints the result. Without a backdrop or on older versions liquid falls back to the
+ * frosted fill. Without a haze state (blur API unavailable) an opaque translucent tint is drawn.
  */
 @Composable
 fun Modifier.glassSurface(
@@ -28,12 +28,23 @@ fun Modifier.glassSurface(
     hazeState: HazeState?,
     blurRadius: Dp,
     shape: Shape,
+    backdrop: GlassBackdrop? = null,
+    density: LiquidGlassDensity = LiquidGlassDensity.CONTROL,
 ): Modifier {
     if (style == FloatingNavBarStyle.NORMAL) return this
 
-    val liquid = style == FloatingNavBarStyle.LIQUID
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val highlight = MaterialTheme.colorScheme.onSurface
+
+    if (style == FloatingNavBarStyle.LIQUID && backdrop != null && backdrop.canRefract() && supportsLiquidGlass()) {
+        return Modifier.liquidGlassFill(
+            tint = surfaceColor,
+            shape = shape,
+            backdrop = backdrop,
+            density = density,
+            blur = blurRadius,
+        )
+    }
 
     val base = if (hazeState != null) {
         Modifier
@@ -42,32 +53,16 @@ fun Modifier.glassSurface(
             // past the rounded corners
             .clip(shape)
             .hazeEffect(state = hazeState) {
-                backgroundColor = surfaceColor.copy(alpha = if (liquid) 0.35f else 0.55f)
+                backgroundColor = surfaceColor.copy(alpha = 0.55f)
                 tints = emptyList()
-                this.blurRadius = if (liquid) blurRadius * 1.5f else blurRadius
-                noiseFactor = if (liquid) 0.08f else 0f
+                this.blurRadius = blurRadius
+                noiseFactor = 0f
             }
     } else {
         Modifier
             .clip(shape)
-            .background(surfaceColor.copy(alpha = if (liquid) 0.55f else 0.75f))
+            .background(surfaceColor.copy(alpha = 0.75f))
     }
 
-    val outline = if (liquid) {
-        Modifier.border(
-            width = 1.dp,
-            brush = Brush.linearGradient(
-                listOf(
-                    highlight.copy(alpha = 0.45f),
-                    highlight.copy(alpha = 0.10f),
-                    highlight.copy(alpha = 0.32f),
-                ),
-            ),
-            shape = shape,
-        )
-    } else {
-        Modifier.border(1.dp, highlight.copy(alpha = 0.15f), shape)
-    }
-
-    return base.then(outline)
+    return base.border(1.dp, highlight.copy(alpha = 0.15f), shape)
 }
