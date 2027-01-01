@@ -71,6 +71,8 @@ import eu.kanade.presentation.components.IndexingBannerBackgroundColor
 import eu.kanade.presentation.components.RestoringBannerBackgroundColor
 import eu.kanade.presentation.components.SyncingBannerBackgroundColor
 import eu.kanade.presentation.components.UpdatingBannerBackgroundColor
+import eu.kanade.presentation.components.backdropSource
+import eu.kanade.presentation.components.rememberGlassBackdrop
 import eu.kanade.presentation.more.settings.screen.ConfigureExhDialog
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen.Companion.getReleaseNotes
 import eu.kanade.presentation.more.settings.screen.about.WhatsNewDialog
@@ -254,7 +256,9 @@ class MainActivity : BaseActivity() {
             val floatingNavBar by uiPreferences.floatingNavBar.collectAsState()
             val floatingNavBarStyle by uiPreferences.floatingNavBarStyle.collectAsState()
             val useGlassToast = floatingNavBar && floatingNavBarStyle != FloatingNavBarStyle.NORMAL
+            val useLiquidToast = useGlassToast && floatingNavBarStyle == FloatingNavBarStyle.LIQUID
             val toastHazeState = remember { HazeState() }
+            val toastBackdrop = rememberGlassBackdrop(enabled = useLiquidToast)
             // KMK <--
 
             val isSystemInDarkTheme = isSystemInDarkTheme()
@@ -368,13 +372,14 @@ class MainActivity : BaseActivity() {
                                 .padding(contentPadding)
                                 .consumeWindowInsets(contentPadding)
                                 // KMK -->
-                                .then(if (useGlassToast) Modifier.hazeSource(toastHazeState) else Modifier),
+                                .then(if (useGlassToast) Modifier.hazeSource(toastHazeState) else Modifier)
+                                .then(if (useLiquidToast) Modifier.backdropSource(toastBackdrop) else Modifier),
                             // KMK <--
                         )
 
                         // KMK -->
                         // Glass-themed toasts
-                        GlassToastHost(hazeState = toastHazeState)
+                        GlassToastHost(hazeState = toastHazeState, backdrop = toastBackdrop)
                         // KMK <--
 
                         // Draw navigation bar scrim when needed

@@ -96,7 +96,10 @@ import eu.kanade.core.preference.asState
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.FloatingNavBarStyle
+import eu.kanade.presentation.components.GlassBackdrop
+import eu.kanade.presentation.components.backdropSource
 import eu.kanade.presentation.components.glassSurface
+import eu.kanade.presentation.components.rememberGlassBackdrop
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
@@ -189,7 +192,9 @@ object HomeScreen : Screen() {
                 val tabletUi = isTabletUi()
                 val useFloatingBar = floatingNavBar && !tabletUi
                 val useGlassBar = useFloatingBar && floatingNavBarStyle != FloatingNavBarStyle.NORMAL
+                val useLiquidBar = useGlassBar && floatingNavBarStyle == FloatingNavBarStyle.LIQUID
                 val hazeState = remember { HazeState() }
+                val barBackdrop = rememberGlassBackdrop(enabled = useLiquidBar)
                 val shownTabs = TABS.fastFilter { it.isEnabled() }
                 val bottomNavVisible by produceState(initialValue = true) {
                     showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
@@ -274,6 +279,7 @@ object HomeScreen : Screen() {
                                 // The source is the tabs layer itself, drawn before the bar overlay:
                                 // Haze samples what this layer drew behind the pill
                                 .then(if (useGlassBar) Modifier.hazeSource(hazeState) else Modifier)
+                                .then(if (useLiquidBar) Modifier.backdropSource(barBackdrop) else Modifier)
                                 .nestedScroll(floatingScrollConnection),
                         ) {
                             // The tabs draw under the bar; their Scaffolds keep content clear of it
@@ -316,6 +322,7 @@ object HomeScreen : Screen() {
                                     style = floatingNavBarStyle,
                                     hazeState = hazeState,
                                     glassBlur = floatingNavBarGlassBlur.dp,
+                                    backdrop = barBackdrop,
                                     badge = { tabBadge(it) },
                                     onClick = { tab ->
                                         if (tab::class != tabNavigator.current::class) {
@@ -521,6 +528,7 @@ object HomeScreen : Screen() {
         style: FloatingNavBarStyle = FloatingNavBarStyle.NORMAL,
         hazeState: HazeState? = null,
         glassBlur: Dp = 24.dp,
+        backdrop: GlassBackdrop? = null,
         badge: @Composable (eu.kanade.presentation.util.Tab) -> (@Composable () -> Unit)?,
         onClick: (eu.kanade.presentation.util.Tab) -> Unit,
         onExpand: () -> Unit = {},
@@ -547,7 +555,7 @@ object HomeScreen : Screen() {
                 measurer.measure(selectedTab.options.title, labelStyle, maxLines = 1).size.width.toDp() <= labelRoom
             }
             Surface(
-                modifier = Modifier.glassSurface(style, hazeState, glassBlur, CircleShape),
+                modifier = Modifier.glassSurface(style, hazeState, glassBlur, CircleShape, backdrop = backdrop),
                 shape = CircleShape,
                 color = if (glass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
                 shadowElevation = if (glass) 0.dp else 3.dp,

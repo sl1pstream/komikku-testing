@@ -47,6 +47,7 @@ private data class ToastMessage(val id: Int, val text: String, val duration: Int
 @Composable
 fun GlassToastHost(
     hazeState: HazeState? = null,
+    backdrop: GlassBackdrop? = null,
 ) {
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
     val floatingNavBar by uiPreferences.floatingNavBar.collectAsState()
@@ -92,6 +93,8 @@ fun GlassToastHost(
                         hazeState = hazeState,
                         blurRadius = floatingNavBarGlassBlur.dp,
                         shape = CircleShape,
+                        backdrop = backdrop,
+                        density = LiquidGlassDensity.MESSAGE,
                     ),
                     shape = CircleShape,
                     color = if (glass) {
