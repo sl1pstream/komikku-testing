@@ -15,6 +15,9 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import eu.kanade.domain.ui.model.FloatingNavBarStyle
 
+/** How much of the text color darkens the liquid glass tint on a light page. */
+private const val LIGHT_TINT_DARKEN = 0.12f
+
 /**
  * Applies the selected glass style (frosted or liquid) to a surface.
  *
@@ -42,14 +45,20 @@ fun Modifier.glassSurface(
     val background = MaterialTheme.colorScheme.background
 
     if (style == FloatingNavBarStyle.LIQUID && backdrop != null && backdrop.canRefract() && supportsLiquidGlass()) {
+        val lightPage = background.luminance() >= 0.5f
+        val clearTint = surfaceColor.compositeOver(background)
         return Modifier.liquidGlassFill(
-            tint = surfaceColor.compositeOver(background),
+            // On a light page a slightly darker, stronger tint keeps the glass distinguishable
+            tint = if (lightPage) {
+                highlight.copy(alpha = LIGHT_TINT_DARKEN).compositeOver(clearTint)
+            } else {
+                clearTint
+            },
             shape = shape,
             backdrop = backdrop,
             density = density,
             blur = 0.dp,
-            // On a light page the clear glass needs a little more tint to stand out
-            tintBoost = if (background.luminance() >= 0.5f) LIGHT_TINT_BOOST else 0f,
+            tintBoost = if (lightPage) LIGHT_TINT_BOOST else 0f,
         )
     }
 
