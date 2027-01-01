@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
@@ -21,6 +22,7 @@ import eu.kanade.domain.ui.model.FloatingNavBarStyle
  * (Android 13+): it bends what is behind the edge, magnifies toward the middle, adds a light
  * rim and tints the result. Without a backdrop or on older versions liquid falls back to the
  * frosted fill. Without a haze state (blur API unavailable) an opaque translucent tint is drawn.
+ * Frosted glass has a thin outline; liquid glass has none, its edge only bends and lights.
  */
 @Composable
 fun Modifier.glassSurface(
@@ -38,7 +40,7 @@ fun Modifier.glassSurface(
 
     if (style == FloatingNavBarStyle.LIQUID && backdrop != null && backdrop.canRefract() && supportsLiquidGlass()) {
         return Modifier.liquidGlassFill(
-            tint = surfaceColor,
+            tint = surfaceColor.compositeOver(MaterialTheme.colorScheme.background),
             shape = shape,
             backdrop = backdrop,
             density = density,
@@ -63,6 +65,8 @@ fun Modifier.glassSurface(
             .clip(shape)
             .background(surfaceColor.copy(alpha = 0.75f))
     }
+
+    if (style == FloatingNavBarStyle.LIQUID) return base
 
     return base.border(1.dp, highlight.copy(alpha = 0.15f), shape)
 }

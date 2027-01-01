@@ -215,7 +215,7 @@ internal fun supportsLiquidGlass(): Boolean = Build.VERSION.SDK_INT >= Build.VER
 
 /**
  * The liquid glass fill: bends what [backdrop] holds along the edge of [shape], with
- * refraction, chromatic edge dispersion, a light rim and the blur of [blur].
+ * refraction, chromatic edge dispersion and the blur of [blur]. It has no edge outline.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
@@ -293,7 +293,8 @@ private fun CacheDrawScope.liquidGlassEffect(
         // The floating bar and the toast never stand flush with a screen edge: all sides bend
         setFloatUniform("openSides", 0f)
         setFloatUniform("isDark", if (tint.luminance() < 0.5f) 1f else 0f)
-        setFloatUniform("rim", 1f)
+        // No outline around the glass, unlike Morphe's lit edge
+        setFloatUniform("rim", 0f)
         setFloatUniform("saturation", SATURATION)
         setFloatUniform("tintAlpha", density.liquidTint)
         setFloatUniform("contrastTint", CONTRAST_TINT)
