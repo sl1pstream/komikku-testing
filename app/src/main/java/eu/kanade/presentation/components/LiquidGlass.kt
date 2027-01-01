@@ -64,6 +64,9 @@ private const val SATURATION = 1.24f
 /** How much more the glass tints content that the text on it would be lost on. */
 private const val CONTRAST_TINT = 0.45f
 
+/** How much more the glass tints on a light page, so it stays distinguishable. */
+internal const val LIGHT_TINT_BOOST = 0.06f
+
 /**
  * How much a glass surface hides of the content under it, by what stands on it.
  *
@@ -216,6 +219,7 @@ internal fun supportsLiquidGlass(): Boolean = Build.VERSION.SDK_INT >= Build.VER
 /**
  * The liquid glass fill: bends what [backdrop] holds along the edge of [shape], with
  * refraction, chromatic edge dispersion and the blur of [blur]. It has no edge outline.
+ * [tintBoost] adds to how much the glass tints the content behind it.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
@@ -225,6 +229,7 @@ internal fun Modifier.liquidGlassFill(
     backdrop: GlassBackdrop,
     density: LiquidGlassDensity,
     blur: Dp,
+    tintBoost: Float = 0f,
 ): Modifier {
     val page = MaterialTheme.colorScheme.background
     KeepGlassRecorded(backdrop)
@@ -236,7 +241,7 @@ internal fun Modifier.liquidGlassFill(
         .drawWithCache {
             val margin = ceil(EdgeMargin.toPx())
             val room = IntSize(ceil(size.width + margin * 2).toInt(), ceil(size.height + margin * 2).toInt())
-            val effect = liquidGlassEffect(room, margin, tint, shape, density, blur).asComposeRenderEffect()
+            val effect = liquidGlassEffect(room, margin, tint, shape, density, blur, tintBoost).asComposeRenderEffect()
             onDrawBehind {
                 bent.renderEffect = effect
                 bent.record(size = room) {
@@ -263,6 +268,7 @@ private fun CacheDrawScope.liquidGlassEffect(
     shape: Shape,
     density: LiquidGlassDensity,
     blur: Dp,
+    tintBoost: Float,
 ): RenderEffect {
     val corners = (shape.createOutline(size, layoutDirection, this) as? Outline.Rounded)?.roundRect
     val shorterSide = size.minDimension
@@ -296,7 +302,7 @@ private fun CacheDrawScope.liquidGlassEffect(
         // No outline around the glass, unlike Morphe's lit edge
         setFloatUniform("rim", 0f)
         setFloatUniform("saturation", SATURATION)
-        setFloatUniform("tintAlpha", density.liquidTint)
+        setFloatUniform("tintAlpha", (density.liquidTint + tintBoost).coerceAtMost(1f))
         setFloatUniform("contrastTint", CONTRAST_TINT)
         setColorUniform("tint", tint.toArgb())
     }
