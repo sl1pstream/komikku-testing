@@ -52,6 +52,9 @@ class ReaderTransitionView @JvmOverloads constructor(
                             mangaTitle = /* SY --> */ manga.ogTitle, /* SY <-- */
                             sourceId = manga.source,
                             skipCache = true,
+                            // KMK -->
+                            chapterNumber = goingToChapter.chapter_number.toDouble(),
+                            // KMK <--
                         )
                     } ?: false,
             )

@@ -41,6 +41,9 @@ fun List<Chapter>.applyFilters(
                     manga.ogTitle,
                     // SY <--
                     manga.source,
+                    // KMK -->
+                    chapterNumber = chapter.chapterNumber,
+                    // KMK <--
                 )
                 downloaded || isLocalManga
             }

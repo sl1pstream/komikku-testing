@@ -285,6 +285,9 @@ class ReaderViewModel @JvmOverloads constructor(
                 chapterUrl = chapter.url,
                 mangaTitle = chapterManga.ogTitle,
                 sourceId = chapterManga.source,
+                // KMK -->
+                chapterNumber = chapter.chapterNumber,
+                // KMK <--
             )
         }
         // SY <--
@@ -665,6 +668,9 @@ class ReaderViewModel @JvmOverloads constructor(
                 // SY <--
                 manga.source,
                 skipCache = true,
+                // KMK -->
+                chapterNumber = dbChapter.chapter_number.toDouble(),
+                // KMK <--
             )
             if (isDownloaded) {
                 chapter.state = ReaderChapter.State.Wait
@@ -751,6 +757,9 @@ class ReaderViewModel @JvmOverloads constructor(
                 // KMK -->
                 nextChapterManga.ogTitle,
                 nextChapterManga.source,
+                // KMK <--
+                // KMK -->
+                chapterNumber = nextChapter.chapter_number.toDouble(),
                 // KMK <--
             )
             if (!isNextChapterDownloaded) return@launchIO

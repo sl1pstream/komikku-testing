@@ -116,12 +116,93 @@ class DownloadProvider(
         chapterUrl: String,
         mangaTitle: String,
         source: Source,
+        // KMK -->
+        chapterNumber: Double = -1.0,
+        // KMK <--
     ): UniFile? {
         val mangaDir = findMangaDir(mangaTitle, source)
-        return getValidChapterDirNames(chapterName, chapterScanlator, chapterUrl).asSequence()
-            .mapNotNull { mangaDir?.findFile(it) }
-            .firstOrNull()
+        return mangaDir?.let {
+            findChapterDirInMangaDir(it, chapterName, chapterScanlator, chapterUrl, chapterNumber)
+        }
     }
+
+    // KMK -->
+    /** Finds a chapter by its generated filename, then by stable URL hash or unambiguous title and number. */
+    fun findChapterDirInMangaDir(
+        mangaDir: UniFile,
+        chapterName: String,
+        chapterScanlator: String?,
+        chapterUrl: String,
+        chapterNumber: Double = -1.0,
+    ): UniFile? {
+        val validNames = getValidChapterDirNames(chapterName, chapterScanlator, chapterUrl)
+        validNames.firstNotNullOfOrNull { mangaDir.findFile(it) }?.let { return it }
+
+        val files = mangaDir.listFiles().orEmpty().filter { it.isFile || it.isDirectory }
+        val matchedName = findLikelyChapterDirName(
+            chapterName = chapterName,
+            chapterUrl = chapterUrl,
+            chapterNumber = chapterNumber,
+            directoryNames = files.mapNotNull { it.name },
+        ) ?: return null
+        return files.firstOrNull { it.name == matchedName }
+    }
+
+    /**
+     * Returns a downloaded entry whose name still identifies [chapterName], even if source metadata
+     * changed its display prefix or scanlator. URL hashes are preferred; without one, a recognized
+     * chapter number must also match. Numberless title matches are accepted only when unambiguous.
+     */
+    fun findLikelyChapterDirName(
+        chapterName: String,
+        chapterUrl: String,
+        chapterNumber: Double,
+        directoryNames: Collection<String>,
+    ): String? {
+        val names = directoryNames.distinct()
+        if (names.isEmpty()) return null
+
+        if (chapterUrl.isNotBlank()) {
+            val urlHash = "_${md5(chapterUrl).take(6)}"
+            names.filter { it.removeSuffix(".cbz").endsWith(urlHash, ignoreCase = true) }
+                .singleOrNull()
+                ?.let { return it }
+        }
+
+        val normalizedChapterName = normalizeChapterDirName(chapterName)
+        if (normalizedChapterName.isBlank()) return null
+        val titleMatches = names.filter { name ->
+            val normalizedName = normalizeChapterDirName(name.removeSuffix(".cbz"))
+            " $normalizedChapterName " in " $normalizedName "
+        }
+
+        val chapterNumberString = chapterNumber
+            .takeIf { it.isFinite() && it >= 0.0 }
+            ?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
+
+        if (chapterNumberString != null) {
+            return titleMatches.filter { containsChapterNumberMarker(it, chapterNumberString) }.singleOrNull()
+        }
+
+        return titleMatches.singleOrNull()
+    }
+
+    private fun normalizeChapterDirName(value: String): String = buildString(value.length) {
+        value.lowercase().forEach { char ->
+            append(if (char.isLetterOrDigit()) char else ' ')
+        }
+    }.trim().replace(Regex("\\s+"), " ")
+
+    private fun containsChapterNumberMarker(value: String, number: String): Boolean {
+        val escapedNumber = Regex.escape(number)
+        val numberBoundary = "(?<![A-Za-z0-9])$escapedNumber(?![A-Za-z0-9]|\\.[0-9])"
+        val patterns = listOf(
+            Regex("(?i)(?:^|[^A-Za-z0-9])(?:ep(?:isode)?|chapter)\\.?\\s*$numberBoundary"),
+            Regex("(?i)\\(\\s*ch(?:apter)?\\.?\\s*$numberBoundary\\s*\\)"),
+        )
+        return patterns.any { it.containsMatchIn(value.removeSuffix(".cbz")) }
+    }
+    // KMK <--
 
     /**
      * Returns a list of downloaded directories for the chapters that exist.
@@ -145,9 +226,15 @@ class DownloadProvider(
                 }
             } else {
                 // KMK <--
-                getValidChapterDirNames(chapter.name, chapter.scanlator, chapter.url).asSequence()
-                    .mapNotNull { mangaDir.findFile(it) }
-                    .firstOrNull()
+                // KMK -->
+                findChapterDirInMangaDir(
+                    mangaDir,
+                    chapter.name,
+                    chapter.scanlator,
+                    chapter.url,
+                    chapter.chapterNumber,
+                )
+                // KMK <--
             }
         }
     }

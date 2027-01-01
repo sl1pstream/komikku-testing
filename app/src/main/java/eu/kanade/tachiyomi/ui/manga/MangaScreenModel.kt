@@ -1104,6 +1104,9 @@ class MangaScreenModel(
                     manga.ogTitle,
                     // SY <--
                     manga.source,
+                    // KMK -->
+                    chapterNumber = chapter.chapterNumber,
+                    // KMK <--
                 )
             }
             val downloadState = when {
