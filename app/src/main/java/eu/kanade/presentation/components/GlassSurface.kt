@@ -18,6 +18,10 @@ import eu.kanade.domain.ui.model.FloatingNavBarStyle
 /** How much of the text color darkens the liquid glass tint on a light page. */
 private const val LIGHT_TINT_DARKEN = 0.12f
 
+/** The same for the toast, which stays lighter than the bar in light mode. */
+private const val LIGHT_MESSAGE_TINT_DARKEN = 0.04f
+private const val LIGHT_MESSAGE_TINT_BOOST = 0.06f
+
 /**
  * Applies the selected glass style (frosted or liquid) to a surface.
  *
@@ -47,10 +51,13 @@ fun Modifier.glassSurface(
     if (style == FloatingNavBarStyle.LIQUID && backdrop != null && backdrop.canRefract() && supportsLiquidGlass()) {
         val lightPage = background.luminance() >= 0.5f
         val clearTint = surfaceColor.compositeOver(background)
+        // The toast keeps more of its own clear look, so it gets less darkening than the bar
+        val message = density == LiquidGlassDensity.MESSAGE
+        val darken = if (message) LIGHT_MESSAGE_TINT_DARKEN else LIGHT_TINT_DARKEN
         return Modifier.liquidGlassFill(
             // On a light page a slightly darker, stronger tint keeps the glass distinguishable
             tint = if (lightPage) {
-                highlight.copy(alpha = LIGHT_TINT_DARKEN).compositeOver(clearTint)
+                highlight.copy(alpha = darken).compositeOver(clearTint)
             } else {
                 clearTint
             },
@@ -58,7 +65,11 @@ fun Modifier.glassSurface(
             backdrop = backdrop,
             density = density,
             blur = 0.dp,
-            tintBoost = if (lightPage) LIGHT_TINT_BOOST else 0f,
+            tintBoost = if (lightPage) {
+                if (message) LIGHT_MESSAGE_TINT_BOOST else LIGHT_TINT_BOOST
+            } else {
+                0f
+            },
         )
     }
 
