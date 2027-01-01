@@ -179,8 +179,9 @@ half4 main(float2 coord) {
     float top = 1.0 - smoothstep(0.0, light.x, p.y + halfSize.y);
     color = mix(color, half3(1.0), half(top * top * mix(0.22, 0.13, dark) * GLOSS));
     float bottom = 1.0 - smoothstep(0.0, light.y, halfSize.y - p.y);
+    // A light page hides a bright glow at the bottom, so it stays faint in light mode
     color += mix(half3(1.0, 0.99, 0.98), half3(0.92, 0.94, 0.98), half(dark))
-            * half(bottom * bottom * mix(0.17, 0.095, dark) * GLOSS);
+            * half(bottom * bottom * mix(0.03, 0.095, dark) * GLOSS);
 
     float lit = rim * edged;
     if (lit > 0.0) {
