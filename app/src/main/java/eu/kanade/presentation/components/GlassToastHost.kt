@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -25,13 +24,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.hazeEffect
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.FloatingNavBarStyle
 import eu.kanade.tachiyomi.util.system.GlassToast
 import kotlinx.coroutines.delay
 import tachiyomi.presentation.core.util.collectAsState
@@ -50,14 +47,14 @@ private data class ToastMessage(val id: Int, val text: String, val duration: Int
 @Composable
 fun GlassToastHost(
     hazeState: HazeState? = null,
-    glass: Boolean = false,
 ) {
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
-    val toastGlass by uiPreferences.toastGlass.collectAsState()
-    val floatingNavBarGlass by uiPreferences.floatingNavBarGlass.collectAsState()
+    val floatingNavBar by uiPreferences.floatingNavBar.collectAsState()
+    val floatingNavBarStyle by uiPreferences.floatingNavBarStyle.collectAsState()
     val floatingNavBarGlassBlur by uiPreferences.floatingNavBarGlassBlur.collectAsState()
-    LaunchedEffect(toastGlass, floatingNavBarGlass) {
-        GlassToast.enabled = toastGlass && floatingNavBarGlass
+    val glass = floatingNavBarStyle != FloatingNavBarStyle.NORMAL
+    LaunchedEffect(glass, floatingNavBar) {
+        GlassToast.enabled = glass && floatingNavBar
     }
     var nextToastId by remember { mutableIntStateOf(0) }
     var currentToast by remember { mutableStateOf<ToastMessage?>(null) }
@@ -89,31 +86,15 @@ fun GlassToastHost(
             exit = fadeOut(animationSpec = tween(ToastFadeMillis)),
         ) {
             currentToast?.let { toast ->
-                // Blur what is behind the toast when the app content is captured as a haze source;
-                // below the blur API level the translucent tint alone remains
-                val blurState = hazeState.takeIf { glass }
                 Surface(
-                    modifier = if (blurState != null) {
-                        Modifier
-                            .clip(CircleShape)
-                            .hazeEffect(
-                                state = blurState,
-                                style = HazeStyle(
-                                    backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
-                                    tint = null,
-                                    blurRadius = floatingNavBarGlassBlur.dp,
-                                ),
-                            )
-                            .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
-                                CircleShape,
-                            )
-                    } else {
-                        Modifier
-                    },
+                    modifier = Modifier.glassSurface(
+                        style = floatingNavBarStyle,
+                        hazeState = hazeState,
+                        blurRadius = floatingNavBarGlassBlur.dp,
+                        shape = CircleShape,
+                    ),
                     shape = CircleShape,
-                    color = if (blurState != null) {
+                    color = if (glass) {
                         Color.Transparent
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)

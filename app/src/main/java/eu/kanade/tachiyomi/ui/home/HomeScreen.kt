@@ -19,7 +19,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -92,12 +91,12 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabNavigator
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.FloatingNavBarStyle
+import eu.kanade.presentation.components.glassSurface
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
@@ -168,8 +167,8 @@ object HomeScreen : Screen() {
         val floatingNavBar by remember {
             Injekt.get<UiPreferences>().floatingNavBar.asState(scope)
         }
-        val floatingNavBarGlass by remember {
-            Injekt.get<UiPreferences>().floatingNavBarGlass.asState(scope)
+        val floatingNavBarStyle by remember {
+            Injekt.get<UiPreferences>().floatingNavBarStyle.asState(scope)
         }
         val floatingNavBarGlassBlur by remember {
             Injekt.get<UiPreferences>().floatingNavBarGlassBlur.asState(scope)
@@ -189,7 +188,7 @@ object HomeScreen : Screen() {
                 // KMK -->
                 val tabletUi = isTabletUi()
                 val useFloatingBar = floatingNavBar && !tabletUi
-                val useGlassBar = useFloatingBar && floatingNavBarGlass
+                val useGlassBar = useFloatingBar && floatingNavBarStyle != FloatingNavBarStyle.NORMAL
                 val hazeState = remember { HazeState() }
                 val shownTabs = TABS.fastFilter { it.isEnabled() }
                 val bottomNavVisible by produceState(initialValue = true) {
@@ -314,7 +313,7 @@ object HomeScreen : Screen() {
                                         .coerceAtLeast(0),
                                     showSelectedLabel = alwaysShowLabel,
                                     collapsed = collapseOnScrollEnabled.value && floatingBarCollapsed,
-                                    glass = useGlassBar,
+                                    style = floatingNavBarStyle,
                                     hazeState = hazeState,
                                     glassBlur = floatingNavBarGlassBlur.dp,
                                     badge = { tabBadge(it) },
@@ -519,13 +518,14 @@ object HomeScreen : Screen() {
         selectedIndex: Int,
         showSelectedLabel: Boolean,
         collapsed: Boolean = false,
-        glass: Boolean = false,
+        style: FloatingNavBarStyle = FloatingNavBarStyle.NORMAL,
         hazeState: HazeState? = null,
         glassBlur: Dp = 24.dp,
         badge: @Composable (eu.kanade.presentation.util.Tab) -> (@Composable () -> Unit)?,
         onClick: (eu.kanade.presentation.util.Tab) -> Unit,
         onExpand: () -> Unit = {},
     ) {
+        val glass = style != FloatingNavBarStyle.NORMAL
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
@@ -547,27 +547,7 @@ object HomeScreen : Screen() {
                 measurer.measure(selectedTab.options.title, labelStyle, maxLines = 1).size.width.toDp() <= labelRoom
             }
             Surface(
-                modifier = if (glass && hazeState != null) {
-                    // Frosted glass: blur whatever is behind the pill (the tabs, captured via
-                    // hazeSource), with a translucent surface tint over it; below the blur API
-                    // level the tint alone remains, still translucent over the content
-                    Modifier
-                        // Clip first: hazeEffect draws in the Surface's rectangular bounds, outside
-                        // the shape clipping Surface applies to itself, so without this the blur
-                        // spills past the pill's rounded corners
-                        .clip(CircleShape)
-                        .hazeEffect(
-                            state = hazeState,
-                            style = HazeStyle(
-                                backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
-                                tint = null,
-                                blurRadius = glassBlur,
-                            ),
-                        )
-                        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f), CircleShape)
-                } else {
-                    Modifier
-                },
+                modifier = Modifier.glassSurface(style, hazeState, glassBlur, CircleShape),
                 shape = CircleShape,
                 color = if (glass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
                 shadowElevation = if (glass) 0.dp else 3.dp,

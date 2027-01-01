@@ -17,6 +17,7 @@ import eu.kanade.core.preference.asState
 import eu.kanade.domain.share.service.ShareCardPreferences // KMK --> // KMK <--
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.AppTheme
+import eu.kanade.domain.ui.model.FloatingNavBarStyle
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.domain.ui.model.setAppCompatDelegateThemeMode
@@ -407,9 +408,8 @@ object SettingsAppearanceScreen : SearchableSettings {
     fun getNavbarGroup(uiPreferences: UiPreferences): Preference.PreferenceGroup {
         // KMK -->
         val floatingNavBar by uiPreferences.floatingNavBar.collectAsState()
-        val floatingNavBarGlass by uiPreferences.floatingNavBarGlass.collectAsState()
+        val floatingNavBarStyle by uiPreferences.floatingNavBarStyle.collectAsState()
         val floatingNavBarGlassBlur by uiPreferences.floatingNavBarGlassBlur.collectAsState()
-        val toastGlass by uiPreferences.toastGlass.collectAsState()
         // KMK <--
         return Preference.PreferenceGroup(
             stringResource(SYMR.strings.pref_category_navbar),
@@ -434,9 +434,12 @@ object SettingsAppearanceScreen : SearchableSettings {
                     preference = uiPreferences.floatingNavBar,
                     title = stringResource(KMR.strings.pref_floating_nav_bar),
                 ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = uiPreferences.floatingNavBarGlass,
-                    title = stringResource(KMR.strings.pref_floating_nav_bar_glass),
+                Preference.PreferenceItem.ListPreference(
+                    preference = uiPreferences.floatingNavBarStyle,
+                    entries = FloatingNavBarStyle.entries
+                        .associateWith { stringResource(it.titleRes) }
+                        .toImmutableMap(),
+                    title = stringResource(KMR.strings.pref_floating_nav_bar_style),
                     enabled = floatingNavBar,
                 ),
                 Preference.PreferenceItem.SliderPreference(
@@ -444,13 +447,8 @@ object SettingsAppearanceScreen : SearchableSettings {
                     valueRange = 0..32,
                     title = stringResource(KMR.strings.pref_floating_nav_bar_glass_blur),
                     valueString = "${floatingNavBarGlassBlur}dp",
-                    enabled = floatingNavBar && floatingNavBarGlass,
+                    enabled = floatingNavBar && floatingNavBarStyle != FloatingNavBarStyle.NORMAL,
                     onValueChanged = { uiPreferences.floatingNavBarGlassBlur.set(it) },
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = uiPreferences.toastGlass,
-                    title = stringResource(KMR.strings.pref_toast_glass),
-                    enabled = floatingNavBar && floatingNavBarGlass,
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.floatingNavBarCollapseOnScroll,
