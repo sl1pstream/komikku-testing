@@ -3,6 +3,7 @@ package eu.kanade.domain.ui
 import androidx.compose.material3.FabPosition
 import com.materialkolor.PaletteStyle
 import eu.kanade.domain.ui.model.AppTheme
+import eu.kanade.domain.ui.model.FloatingNavBarStyle
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import tachiyomi.core.common.preference.Preference
@@ -84,14 +85,22 @@ class UiPreferences(
     // KMK -->
     val floatingNavBar: Preference<Boolean> = preferenceStore.getBoolean("pref_floating_nav_bar", true)
 
-    val floatingNavBarGlass: Preference<Boolean> = preferenceStore.getBoolean("pref_floating_nav_bar_glass", false)
+    val floatingNavBarStyle: Preference<FloatingNavBarStyle> =
+        preferenceStore.getEnum("pref_floating_nav_bar_style", FloatingNavBarStyle.NORMAL)
 
     val floatingNavBarGlassBlur: Preference<Int> = preferenceStore.getInt("pref_floating_nav_bar_glass_blur", 24)
 
     val floatingNavBarCollapseOnScroll: Preference<Boolean> =
         preferenceStore.getBoolean("pref_floating_nav_bar_collapse_on_scroll", false)
 
-    val toastGlass: Preference<Boolean> = preferenceStore.getBoolean("pref_toast_glass", false)
+    // Carry over the old frosted-glass toggle once, when the new style key has no value yet
+    init {
+        if ("pref_floating_nav_bar_style" !in preferenceStore.getAll() &&
+            preferenceStore.getBoolean("pref_floating_nav_bar_glass", false).get()
+        ) {
+            floatingNavBarStyle.set(FloatingNavBarStyle.FROSTED)
+        }
+    }
     // KMK <--
 
     val showNavUpdates: Preference<Boolean> = preferenceStore.getBoolean("pref_show_updates_button", true)

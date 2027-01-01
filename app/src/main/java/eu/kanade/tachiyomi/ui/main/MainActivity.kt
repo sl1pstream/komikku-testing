@@ -62,6 +62,7 @@ import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.FloatingNavBarStyle
 import eu.kanade.presentation.components.AppStateBanners
 import eu.kanade.presentation.components.DownloadedOnlyBannerBackgroundColor
 import eu.kanade.presentation.components.GlassToastHost
@@ -250,9 +251,9 @@ class MainActivity : BaseActivity() {
             // KMK -->
             // Glass-themed toasts: the app content is the haze source, so the toast pill can blur it
             val uiPreferences = remember { Injekt.get<UiPreferences>() }
-            val toastGlass by uiPreferences.toastGlass.collectAsState()
-            val floatingNavBarGlass by uiPreferences.floatingNavBarGlass.collectAsState()
-            val useGlassToast = toastGlass && floatingNavBarGlass
+            val floatingNavBar by uiPreferences.floatingNavBar.collectAsState()
+            val floatingNavBarStyle by uiPreferences.floatingNavBarStyle.collectAsState()
+            val useGlassToast = floatingNavBar && floatingNavBarStyle != FloatingNavBarStyle.NORMAL
             val toastHazeState = remember { HazeState() }
             // KMK <--
 
@@ -373,7 +374,7 @@ class MainActivity : BaseActivity() {
 
                         // KMK -->
                         // Glass-themed toasts
-                        GlassToastHost(hazeState = toastHazeState, glass = useGlassToast)
+                        GlassToastHost(hazeState = toastHazeState)
                         // KMK <--
 
                         // Draw navigation bar scrim when needed
